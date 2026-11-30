@@ -2690,6 +2690,11 @@
     }
 
     function renderBatchTriage(container, triage) {
+      if (triage === undefined && container && !(container instanceof Element)) {
+        triage = container;
+        container = batchTriageResults;
+      }
+      if (!container) return;
       container.replaceChildren();
 
       const kpiRow = document.createElement('div');
@@ -2898,7 +2903,7 @@
         if (window.firebase && window.firebase.auth && window.firebaseConfigured) {
           try {
             const provider = new firebase.auth.GoogleAuthProvider();
-            provider.setCustomParameters({ hd: 'iilm.edu' }); // Restrict Google OAuth to IILM Workspace domain
+            provider.setCustomParameters({ hd: 'iilm.edu', prompt: 'select_account' }); // Restrict to IILM domain & allow account switching
             const result = await firebase.auth().signInWithPopup(provider);
             const user = result.user;
             if (!user.email || !user.email.endsWith('@iilm.edu')) {
@@ -2917,10 +2922,13 @@
               })
             });
             const beData = await beRes.json();
+            if (!beRes.ok) throw new Error(beData.detail || 'Google sign-in verification failed.');
             localStorage.setItem('edupredict_token', beData.access_token);
-            if (btnAuthModal) btnAuthModal.textContent = `👤 ${user.displayName || user.email}`;
+            localStorage.setItem('edupredict_user', JSON.stringify(beData.user));
+            applyRoleUI(beData.user.role);
+            if (beData.user.role === 'advisor' && tabAnalytics) tabAnalytics.click();
             if (authModal) authModal.style.display = 'none';
-            if (window.showToast) window.showToast(`Welcome, ${user.displayName}!`, 'success', '🎓');
+            if (window.showToast) window.showToast(`Welcome, ${beData.user.full_name} (${beData.user.role})!`, 'success', '🎓');
           } catch (err) {
             if (authStatusMsg) {
               authStatusMsg.className = 'status error';
@@ -3171,7 +3179,7 @@
           if (!res.ok) throw new Error(authProblem(res.status) || ('Batch screening endpoint returned ' + res.status));
           const data = await res.json();
           if (typeof renderBatchTriage === 'function') {
-            renderBatchTriage(data);
+            renderBatchTriage(batchTriageResults, data);
           }
           if (window.showToast) window.showToast('10-student demo cohort screened!', 'success', '⚡');
         } catch (err) {
