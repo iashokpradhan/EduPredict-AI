@@ -945,6 +945,21 @@
     }
   </style>
   <link rel="stylesheet" href="static/css/editorial.css">
+
+  <!-- Firebase SDK (compat build — required for the popup sign-in flow) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script>
+    firebase.initializeApp({
+      apiKey:            "AIzaSyAYfO-hBBuaIwFrTTESYa9zjD_DTwK31ZY",
+      authDomain:        "edupredict-ai-64f31.firebaseapp.com",
+      projectId:         "edupredict-ai-64f31",
+      storageBucket:     "edupredict-ai-64f31.firebasestorage.app",
+      messagingSenderId: "724911349536",
+      appId:             "1:724911349536:web:c4bdd46897452828724145"
+    });
+    window.firebaseConfigured = true;
+  </script>
 </head>
 <body>
   <!-- Aurora Background Mesh Blobs -->
