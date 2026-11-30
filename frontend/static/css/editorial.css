@@ -295,3 +295,22 @@ html[data-theme="dark"] .preset-btn { color: var(--paper) !important; }
 html[data-theme="dark"] .data-table th { color: var(--paper); }
 html[data-theme="dark"] .data-table td { color: var(--paper); }
 html[data-theme="dark"] .kpi-tile { background: transparent !important; }
+
+/* ── Cross-device & Cross-browser Compatibility (Windows, iOS, Android) ───── */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: hidden; }
+body { overflow-x: hidden; padding-bottom: env(safe-area-inset-bottom); }
+button, a, input, select, textarea { touch-action: manipulation; }
+
+@media (max-width: 768px) {
+  /* Prevent iOS Safari auto-zoom on form field focus */
+  input, select, textarea { font-size: 16px !important; }
+  /* Touch-friendly tap targets (>=44px) */
+  .header-pill-btn, .tab-btn, .preset-btn, .btn-primary, .btn-secondary, button { min-height: 44px; }
+  .header-top-bar { flex-wrap: wrap; gap: 8px; }
+  .header-actions { flex-wrap: wrap; gap: 6px; }
+  .nav-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; flex-wrap: nowrap; }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .tab-btn { white-space: nowrap; flex-shrink: 0; }
+  .kpi-deck, .form-grid { grid-template-columns: 1fr !important; }
+  table, .table-container { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}

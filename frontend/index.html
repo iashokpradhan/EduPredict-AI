@@ -2,7 +2,9 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0B132B">
   <link rel="icon" href="data:,">
   <title>EduPredict AI | Academic Performance &amp; Early Intervention Platform</title>
@@ -1517,8 +1519,8 @@
   </main>
 
   <!-- Authentication Modal -->
-  <div id="auth-modal" style="display: none; position: fixed; inset: 0; background: rgba(5, 10, 24, 0.85); backdrop-filter: blur(12px); z-index: 9999; align-items: center; justify-content: center; padding: 1.5rem;">
-    <div class="card" style="max-width: 460px; width: 100%; border-radius: var(--radius-lg); padding: 2.25rem; border: 1px solid rgba(255, 107, 91, 0.35); background: #0B132B; box-shadow: 0 24px 60px rgba(0,0,0,0.7); position: relative; color: #F4EDE0;">
+  <div id="auth-modal" style="display: none; position: fixed; inset: 0; background: rgba(5, 10, 24, 0.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); z-index: 9999; align-items: center; justify-content: center; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); overflow-y: auto; -webkit-overflow-scrolling: touch;">
+    <div class="card" style="max-width: 460px; width: 100%; max-height: 90vh; max-height: 90dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid rgba(255, 107, 91, 0.35); background: #0B132B; box-shadow: 0 24px 60px rgba(0,0,0,0.7); position: relative; color: #F4EDE0;">
       <button id="btn-close-auth" type="button" style="position: absolute; top: 1rem; right: 1rem; background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer;" aria-label="Close Modal">&times;</button>
 
       <!-- Header -->
@@ -1587,8 +1589,8 @@
   </div>
 
   <!-- Early Warning Email Alert Preview & Dispatch Modal -->
-  <div id="email-alert-modal" style="display: none; position: fixed; inset: 0; background: rgba(5, 10, 24, 0.82); backdrop-filter: blur(10px); z-index: 9999; align-items: center; justify-content: center; padding: 1.5rem;">
-    <div class="card" style="max-width: 560px; width: 100%; border-radius: var(--radius-lg); padding: 2rem; border: 1px solid rgba(255, 107, 91, 0.45); background: #14213D; box-shadow: 0 20px 50px rgba(0,0,0,0.6); position: relative; color: #F4EDE0;">
+  <div id="email-alert-modal" style="display: none; position: fixed; inset: 0; background: rgba(5, 10, 24, 0.82); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); z-index: 9999; align-items: center; justify-content: center; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); overflow-y: auto; -webkit-overflow-scrolling: touch;">
+    <div class="card" style="max-width: 560px; width: 100%; max-height: 90vh; max-height: 90dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid rgba(255, 107, 91, 0.45); background: #14213D; box-shadow: 0 20px 50px rgba(0,0,0,0.6); position: relative; color: #F4EDE0;">
       <button id="btn-close-email-modal" type="button" style="position: absolute; top: 1rem; right: 1rem; background: none; border: none; font-size: 1.5rem; color: var(--text-muted); cursor: pointer;" aria-label="Close Modal">&times;</button>
       <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--coral);">Automated Early Intervention Dispatch</div>
       <h3 style="margin: 4px 0 12px; font-size: 1.3rem; color: #F4EDE0;">Faculty &amp; Student Warning Alert</h3>
