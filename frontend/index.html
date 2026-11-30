@@ -1342,7 +1342,7 @@
       </div>
 
       <!-- Faculty Advisor Batch Screening Tool -->
-      <div style="margin-top: 36px; padding: 24px; background: var(--bg-surface-elevated); border: 1px solid rgba(255, 107, 91, 0.35); border-radius: var(--radius-md);">
+      <div id="batch-screening-section" style="margin-top: 36px; padding: 24px; background: var(--bg-surface-elevated); border: 1px solid rgba(255, 107, 91, 0.35); border-radius: var(--radius-md);">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px;">
           <div>
             <h3 style="margin: 0; font-size: 1.18rem; color: var(--cream);">Faculty Advisor Batch Screening Tool</h3>
@@ -1576,6 +1576,10 @@
         </button>
       </div>
 
+      <button id="btn-sign-out" type="button" style="display:none; width:100%; margin-top:0.85rem; background:transparent; color:var(--coral); border:1px solid rgba(255,107,91,0.4); border-radius:8px; font-size:0.82rem; font-weight:600; padding:9px 12px; cursor:pointer;">
+        Sign Out / Switch Account
+      </button>
+
       <div style="margin-top:1.25rem; text-align:center; font-size:0.72rem; color:var(--text-dim);">
         IILM University · Secured by JWT HS256 &amp; PBKDF2-HMAC-SHA256
       </div>
@@ -1666,7 +1670,22 @@
     const viewHistory = document.getElementById('view-history');
     const viewArchitecture = document.getElementById('view-architecture');
 
+    function currentUserRole() {
+      try {
+        const user = JSON.parse(localStorage.getItem('edupredict_user') || 'null');
+        return user && user.role ? user.role : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
     function switchTab(tabId) {
+      if (tabId === 'history' && currentUserRole() !== 'advisor') {
+        if (window.showToast) window.showToast('Audit History is restricted to faculty advisors.', 'error');
+        const modal = document.getElementById('auth-modal');
+        if (modal) modal.style.display = 'flex';
+        return;
+      }
       tabStudent.classList.toggle('active', tabId === 'student');
       tabAnalytics.classList.toggle('active', tabId === 'analytics');
       tabDiagnostics.classList.toggle('active', tabId === 'diagnostics');
@@ -1692,38 +1711,54 @@
     // ── ROLE-BASED UI ACCESS CONTROL ─────────────────────────────────────────
     function applyRoleUI(role) {
       const isAdvisor = role === 'advisor';
+      const isSignedIn = Boolean(role);
 
       // Tab visibility: Audit History only for advisors
       if (tabHistory) {
-        tabHistory.style.opacity     = isAdvisor ? '' : '0.4';
-        tabHistory.style.cursor      = isAdvisor ? '' : 'not-allowed';
-        tabHistory.title             = isAdvisor ? '' : 'Sign in as Advisor to access Audit History';
-        tabHistory.onclick           = isAdvisor ? null : (e) => {
-          e.preventDefault(); e.stopPropagation();
-          if (window.showToast) window.showToast('Audit History is restricted to faculty advisors.', 'error');
-        };
+        tabHistory.style.opacity = isAdvisor ? '' : '0.4';
+        tabHistory.style.cursor  = isAdvisor ? '' : 'not-allowed';
+        tabHistory.title         = isAdvisor ? '' : 'Sign in as Advisor to access Audit History';
+      }
+
+      // If a non-advisor is currently viewing history, return to Assessment
+      if (!isAdvisor && viewHistory && !viewHistory.classList.contains('hidden')) {
+        switchTab('student');
       }
 
       // Batch screening section: show/hide based on role
       const batchSection = document.getElementById('batch-screening-section');
       if (batchSection) batchSection.style.display = isAdvisor ? '' : 'none';
 
-      // Update sign-in button label
-      try {
-        const user = JSON.parse(localStorage.getItem('edupredict_user') || '{}');
-        const name = user.full_name || '';
-        if (btnAuthModal && name) {
-          btnAuthModal.textContent = `${name} (${isAdvisor ? 'Advisor' : 'Student'})`;
+      // Update sign-in button label & sign-out button visibility
+      const authBtn = document.getElementById('btn-auth-modal');
+      const signOutBtn = document.getElementById('btn-sign-out');
+      if (signOutBtn) signOutBtn.style.display = isSignedIn ? 'block' : 'none';
+      if (authBtn) {
+        if (!isSignedIn) {
+          authBtn.textContent = 'Sign In';
+        } else {
+          try {
+            const user = JSON.parse(localStorage.getItem('edupredict_user') || '{}');
+            const name = user.full_name || user.email || 'Account';
+            authBtn.textContent = `${name} (${isAdvisor ? 'Advisor' : 'Student'})`;
+          } catch (_) {
+            authBtn.textContent = isAdvisor ? 'Advisor' : 'Student';
+          }
         }
-      } catch(_) {}
+      }
     }
 
-    // Apply role on page load if already signed in
+    // Apply role on page load; prompt sign-in first if not logged in
     (function restoreSession() {
-      try {
-        const user = JSON.parse(localStorage.getItem('edupredict_user') || '{}');
-        if (user && user.role) applyRoleUI(user.role);
-      } catch(_) {}
+      const role = currentUserRole();
+      const token = (() => { try { return localStorage.getItem('edupredict_token'); } catch (_) { return null; } })();
+      if (role && token) {
+        applyRoleUI(role);
+      } else {
+        applyRoleUI(null);
+        const modal = document.getElementById('auth-modal');
+        if (modal) modal.style.display = 'flex';
+      }
     })();
 
     function authHeaders(extra) {
@@ -2816,7 +2851,21 @@
     const btnDemoStudent = document.getElementById('btn-demo-student-login');
     const btnDemoAdvisor = document.getElementById('btn-demo-advisor-login');
     const btnGoogleAuth = document.getElementById('btn-google-auth');
+    const btnSignOut = document.getElementById('btn-sign-out');
     const authStatusMsg = document.getElementById('auth-status-msg');
+
+    if (btnSignOut) {
+      btnSignOut.addEventListener('click', async () => {
+        try { localStorage.removeItem('edupredict_token'); localStorage.removeItem('edupredict_user'); } catch (_) {}
+        try { if (window.firebase && window.firebase.auth) await firebase.auth().signOut(); } catch (_) {}
+        applyRoleUI(null);
+        if (authStatusMsg) {
+          authStatusMsg.className = 'status';
+          authStatusMsg.textContent = 'Signed out. Choose an account to sign in.';
+        }
+        if (window.showToast) window.showToast('Signed out', 'success');
+      });
+    }
 
     if (btnAuthModal && authModal) {
       btnAuthModal.addEventListener('click', () => {
