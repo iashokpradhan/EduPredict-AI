@@ -1632,6 +1632,14 @@
   </footer>
 
   <script>
+    // Polyfill replaceChildren for older browsers (Chrome <86, older Edge, Safari <14)
+    if (!Element.prototype.replaceChildren) {
+      Element.prototype.replaceChildren = function (...nodes) {
+        while (this.firstChild) this.removeChild(this.firstChild);
+        if (nodes.length) this.append(...nodes);
+      };
+    }
+
     const form = document.getElementById('student-form');
     const statusNode = document.getElementById('status');
     const resultsNode = document.getElementById('results');
