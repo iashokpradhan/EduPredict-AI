@@ -90,8 +90,17 @@ def screen_student_cohort(
     df: pd.DataFrame,
     reg_pipeline: Any,
     risk_pipeline: Any,
+    risk_threshold: float = 0.5,
+    metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Execute high-speed inference across the uploaded cohort dataframe."""
+    """Execute high-speed inference across the uploaded cohort dataframe.
+
+    ``risk_threshold`` is the calibrated decision cut-off stored with the model;
+    rows outside the training distribution are flagged for manual review.
+    """
+    from src.guardrails import ood_warnings
+
+    df = df.reset_index(drop=True)
     feature_df = df[REQUIRED_COLUMNS].copy()
 
     # Vectorized / batch inference
@@ -115,7 +124,7 @@ def screen_student_cohort(
             dept_stats[major] = {"total": 0, "critical": 0, "advisory": 0, "good": 0}
         dept_stats[major]["total"] += 1
 
-        if cgpa < 2.00 or risk_prob >= 0.50:
+        if cgpa < 2.00 or risk_prob >= risk_threshold:
             tier = "Critical Intervention"
             tier_badge = "critical"
             critical_count += 1
@@ -134,8 +143,11 @@ def screen_student_cohort(
             dept_stats[major]["good"] += 1
             recommended_action = "On track; recommend advanced study modules"
 
+        warnings = ood_warnings({c: row[c] for c in REQUIRED_COLUMNS}, metadata)
         results.append({
             "student_id": student_id,
+            "needs_manual_review": bool(warnings),
+            "input_warnings": [w["message"] for w in warnings],
             "major": major,
             "attendance_pct": round(float(row["Attendance_Pct"]), 1),
             "study_hours": round(float(row["Study_Hours_Per_Day"]), 1),
@@ -154,6 +166,8 @@ def screen_student_cohort(
     return {
         "status": "completed",
         "total_screened": total,
+        "risk_decision_threshold": round(float(risk_threshold), 4),
+        "rows_needing_manual_review": sum(1 for r in results if r["needs_manual_review"]),
         "summary": {
             "critical_intervention": critical_count,
             "critical_intervention_pct": round((critical_count / total) * 100, 1) if total else 0.0,

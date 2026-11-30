@@ -5,12 +5,13 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Annotated, Any
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Request, Response, Security
+from fastapi import FastAPI, HTTPException, Query, Request, Response, Security
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
@@ -20,11 +21,17 @@ from src.study_planner import DAYS, build_weekly_study_plan
 from src import analytics_db
 from src import db
 from src.explainability import compute_feature_attribution, compute_counterfactual_explanation
+from src.guardrails import consistency_warnings, ood_warnings
 from src.advisor import build_counselor_recovery_plan
 from src.faculty_screening import validate_and_parse_csv, screen_student_cohort, get_sample_csv_template
 from src.auth import (
     hash_password,
     verify_password,
+    needs_rehash,
+    validate_password_strength,
+    validate_iilm_email,
+    advisor_allowlist,
+    login_throttle,
     create_access_token,
     require_authenticated_user,
     require_advisor_role,
@@ -96,16 +103,17 @@ class SimulationRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: StrictStr
-    password: StrictStr
+    email: Annotated[StrictStr, Field(max_length=254)]
+    password: Annotated[StrictStr, Field(max_length=128)]
 
 
 class RegisterRequest(BaseModel):
-    email: StrictStr
-    password: StrictStr
-    full_name: StrictStr
-    role: str = "student"
-    student_id: str | None = None
+    model_config = ConfigDict(extra="ignore")
+
+    email: Annotated[StrictStr, Field(max_length=254)]
+    password: Annotated[StrictStr, Field(max_length=128)]
+    full_name: Annotated[StrictStr, Field(min_length=1, max_length=100)]
+    role: str = "student"  # only "student" is honoured; advisors are provisioned by an allow-list
 
 
 class GoalRequest(BaseModel):
@@ -114,13 +122,15 @@ class GoalRequest(BaseModel):
 
 
 class EmailAlertRequest(BaseModel):
-    student_name: StrictStr
-    student_email: StrictStr
-    predicted_cgpa: float
-    major: str = "Computer Science"
-    attendance_pct: float = 75.0
-    advisor_name: str = "Dr. Priya Mehta (Dean of Academics)"
-    custom_message: str | None = None
+    model_config = ConfigDict(extra="ignore")
+
+    student_name: Annotated[StrictStr, Field(min_length=1, max_length=100)]
+    student_email: Annotated[StrictStr, Field(max_length=254)]
+    predicted_cgpa: Annotated[float, Field(ge=0, le=4)]
+    major: Annotated[str, Field(max_length=100)] = "Computer Science"
+    attendance_pct: Annotated[float, Field(ge=0, le=100)] = 75.0
+    advisor_name: Annotated[str, Field(max_length=100)] = "Dr. Priya Mehta (Dean of Academics)"
+    custom_message: Annotated[str, Field(max_length=500)] | None = None
 
 
 class TrajectoryRequest(BaseModel):
@@ -131,9 +141,9 @@ class TrajectoryRequest(BaseModel):
 
 
 class FirebaseLoginRequest(BaseModel):
-    id_token: StrictStr
-    email: StrictStr
-    full_name: str = "IILM Student"
+    id_token: Annotated[StrictStr, Field(min_length=20, max_length=4096)]
+    email: Annotated[StrictStr, Field(max_length=254)] = ""
+    full_name: Annotated[str, Field(max_length=100)] = "IILM Student"
 
 
 @asynccontextmanager
@@ -149,14 +159,61 @@ async def lifespan(application: FastAPI):
         setattr(application.state, f"{capability}_pipeline", pipeline)
         setattr(application.state, f"{capability}_metadata", metadata)
         setattr(application.state, f"{capability}_model_status", status)
+    application.state.evaluation_report = _load_json(MODEL_DIRECTORY / "evaluation_report.json")
+    application.state.external_benchmark = _load_json(MODEL_DIRECTORY / "external_benchmark.json")
     database_url = analytics_db.database_url_from_environment()
     application.state.analytics_database_url = database_url
     application.state.analytics_database_status = analytics_db.probe_database(database_url)
     try:
         db.initialize_core_database(database_url)
+        _seed_cohort_if_empty()
     except Exception as exc:
         LOGGER.warning("Could not initialize core database on startup: %s", exc)
     yield
+
+
+def _load_json(path: Path) -> dict[str, Any] | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+    except (OSError, ValueError):
+        LOGGER.warning("Could not read %s", path.name)
+        return None
+
+
+def _seed_cohort_if_empty() -> None:
+    """Fill the analytics DB from the same dataset the models were trained on."""
+    from src.seed_db import seed_cohort_from_training_data
+    seed_cohort_from_training_data(PROJECT_ROOT)
+
+
+def _data_source() -> str:
+    meta = getattr(app.state, "prediction_metadata", None) or {}
+    return str(meta.get("data_source", "unknown"))
+
+
+def _decision_threshold() -> float:
+    meta = getattr(app.state, "risk_metadata", None) or {}
+    return float(meta.get("decision_threshold", 0.5))
+
+
+def _interval(value: float) -> dict[str, Any]:
+    """95 % split-conformal interval; falls back to a flagged legacy width on old artifacts."""
+    meta = app.state.prediction_metadata or {}
+    half = meta.get("conformal_half_width_95")
+    method = "split conformal prediction (95 %)"
+    if half is None:
+        half, method = 0.21, "legacy fixed width (retrain to enable conformal intervals)"
+    return {
+        "prediction_interval_95": [round(max(0.0, value - half), 2), round(min(4.0, value + half), 2)],
+        "margin_of_error": round(float(half), 3),
+        "interval_method": method,
+        "empirical_test_coverage": meta.get("empirical_test_coverage_95"),
+    }
+
+
+def _input_warnings(features: dict[str, Any]) -> list[dict[str, str]]:
+    meta = getattr(app.state, "prediction_metadata", None)
+    return ood_warnings(features, meta) + consistency_warnings(features)
 
 
 def _load_model_bundle(path: Path, method: str, capability: str):
@@ -239,17 +296,33 @@ def _record_analytics_event(
 app = FastAPI(
     title="EduPredict AI",
     description="Local educational decision-support demonstration; estimates are not guarantees.",
-    version="0.1.0",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# The dashboard is served from the same origin, so CORS is closed by default.
+# Allow extra origins explicitly: EDUPREDICT_CORS_ORIGINS="https://a.example,https://b.example"
+_cors_origins = [o.strip() for o in os.environ.get("EDUPREDICT_CORS_ORIGINS", "").split(",") if o.strip()]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 @app.get("/api/v1/health", tags=["health"])
@@ -265,6 +338,8 @@ def health() -> dict[str, object]:
         "prediction_status": prediction,
         "risk_available": risk == "available",
         "risk_status": risk,
+        "data_source": _data_source(),
+        "evaluation_report_available": bool(getattr(app.state, "evaluation_report", None)),
         "recommendations_available": True,
         "study_plan_available": True,
         "analytics_database_configured": bool(
@@ -284,15 +359,15 @@ def predict(student: StudentFeatures) -> dict[str, object]:
     _record_analytics_event("prediction_requested")
     _require_model("prediction", "final_cgpa_regression.joblib")
     pipeline = app.state.prediction_pipeline
-    value = float(pipeline.predict(pd.DataFrame([student.model_dump()]))[0])
+    features = student.model_dump()
+    raw = float(pipeline.predict(pd.DataFrame([features]))[0])
+    value = min(4.0, max(0.0, raw))
     return {
         "predicted_cgpa": value,
-        "prediction_is_clipped": False,
-        "prediction_interval_95": [
-            round(max(0.0, value - 0.21), 2),
-            round(min(4.0, value + 0.21), 2),
-        ],
-        "margin_of_error": 0.21,
+        "prediction_is_clipped": value != raw,
+        **_interval(value),
+        "data_source": _data_source(),
+        "input_warnings": _input_warnings(features),
         "observed_training_range": app.state.prediction_metadata.get("target_range"),
         "disclaimer": (
             "This is an estimate from one dataset, may fall outside the observed range, "
@@ -309,11 +384,14 @@ def assess_risk(student: StudentFeatures) -> dict[str, object]:
     probability = float(pipeline.predict_proba(pd.DataFrame([student.model_dump()]))[0, 1])
     metadata = app.state.risk_metadata
     cutoff = float(metadata["label_threshold"])
+    decision = _decision_threshold()
     return {
         "model_status": "experimental_demo_only",
-        "label": "at_risk" if probability >= 0.5 else "not_at_risk",
+        "label": "at_risk" if probability >= decision else "not_at_risk",
         "risk_probability": probability,
-        "probability_decision_cutoff": 0.5,
+        "probability_decision_cutoff": decision,
+        "probabilities_calibrated": "Platt" in str(metadata.get("calibration_method", "")),
+        "data_source": _data_source(),
         "risk_threshold": cutoff,
         "label_definition": f"Training labels used Final_CGPA < {cutoff:.2f}",
         "threshold_is_official_policy": False,
@@ -432,10 +510,14 @@ def analyze_student(student: StudentFeatures) -> dict[str, object]:
     pred_val: float | None = None
     if app.state.prediction_model_status == "available":
         pipeline = app.state.prediction_pipeline
-        pred_val = float(pipeline.predict(pd.DataFrame([features_dict]))[0])
+        raw_val = float(pipeline.predict(pd.DataFrame([features_dict]))[0])
+        pred_val = min(4.0, max(0.0, raw_val))
         pred_res = {
             "predicted_cgpa": pred_val,
-            "prediction_is_clipped": False,
+            "prediction_is_clipped": pred_val != raw_val,
+            **_interval(pred_val),
+            "data_source": _data_source(),
+            "input_warnings": _input_warnings(features_dict),
             "observed_training_range": app.state.prediction_metadata.get("target_range"),
             "disclaimer": (
                 "Estimate from trained model; not a guarantee or consequential decision."
@@ -451,11 +533,13 @@ def analyze_student(student: StudentFeatures) -> dict[str, object]:
         risk_pipe = app.state.risk_pipeline
         risk_prob = float(risk_pipe.predict_proba(pd.DataFrame([features_dict]))[0, 1])
         cutoff = float(app.state.risk_metadata.get("label_threshold", 2.0))
-        risk_label = "at_risk" if risk_prob >= 0.5 else "not_at_risk"
+        risk_label = "at_risk" if risk_prob >= _decision_threshold() else "not_at_risk"
         risk_res = {
             "model_status": "experimental_demo_only",
             "label": risk_label,
             "risk_probability": risk_prob,
+            "probability_decision_cutoff": _decision_threshold(),
+            "data_source": _data_source(),
             "risk_threshold": cutoff,
             "threshold_is_official_policy": False,
             "disclaimer": "Experimental estimate only; threshold is a project assumption.",
@@ -502,9 +586,29 @@ def get_powerbi_summary() -> dict[str, object]:
     return db.get_powerbi_summary()
 
 
+@app.get("/api/v1/analytics/slice", tags=["analytics"])
+def get_cohort_slice(
+    major: Annotated[str | None, Query(max_length=100)] = None,
+    attendance_min: Annotated[float | None, Query(ge=0, le=100)] = None,
+    attendance_max: Annotated[float | None, Query(ge=0, le=101)] = None,
+    at_risk_only: bool = False,
+) -> dict[str, object]:
+    """Live slicer: aggregate metrics for a cohort subset (major / attendance band / at-risk)."""
+    return db.get_cohort_slice(major, attendance_min, attendance_max, at_risk_only)
+
+
+@app.get("/api/v1/analytics/percentile", tags=["analytics"])
+def get_cgpa_percentile(cgpa: Annotated[float, Query(ge=0, le=4)]) -> dict[str, object]:
+    """Where a CGPA sits in the reference cohort (live SQL, labelled with the data source)."""
+    return {**db.get_cgpa_percentile(cgpa), "data_source": _data_source()}
+
+
 @app.get("/api/v1/analytics/history", tags=["analytics"])
-def get_prediction_history(limit: int = 15) -> list[dict[str, object]]:
-    """Return recent prediction audit logs."""
+def get_prediction_history(
+    limit: int = 15,
+    _advisor: dict[str, Any] = Security(require_advisor_role),
+) -> list[dict[str, object]]:
+    """Return recent prediction audit logs (advisor only)."""
     return db.get_recent_predictions(limit=min(limit, 50))
 
 
@@ -563,72 +667,93 @@ def simulate_scenario(request: SimulationRequest) -> dict[str, object]:
     }
 
 
+def _require_report() -> dict[str, Any]:
+    report = getattr(app.state, "evaluation_report", None)
+    if not report:
+        raise HTTPException(
+            status_code=503,
+            detail="No evaluation report found. Run `python -m src.build_synthetic_demo_models` "
+                   "(or `python -m src.build_models` with real data) to generate models/evaluation_report.json.",
+        )
+    return report
+
+
 @app.get("/api/v1/models/diagnostics", tags=["diagnostics"])
 def get_models_diagnostics() -> dict[str, object]:
-    """Return model performance benchmarks, evaluation metrics, and feature importance."""
+    """Held-out evaluation, calibration, fairness and importance: all computed, none hand-typed."""
+    return _require_report()
+
+
+@app.get("/api/v1/models/fairness", tags=["diagnostics"])
+def get_fairness_audit() -> dict[str, object]:
+    report = _require_report()
+    return {"data_source": report["data"]["source"], **report["fairness"]}
+
+
+@app.get("/api/v1/models/card", tags=["diagnostics"])
+def get_model_card() -> dict[str, object]:
+    """Model card: intended use, data provenance, performance, limitations."""
+    report = _require_report()
+    reg, risk, data = report["regression"], report["risk"], report["data"]
+    synthetic = data["source"] == "synthetic"
     return {
+        "model_name": "EduPredict AI",
+        "version": app.version,
+        "trained_at": report["generated_at"],
+        "intended_use": "Decision support for academic advisers: early identification of students who may "
+                        "benefit from support, and what-if exploration of study habits.",
+        "out_of_scope": [
+            "Automated or sole-basis academic decisions (probation, grading, admissions, scholarships).",
+            "Individuals or institutions unlike the training cohort.",
+            "Any use that treats the 2.0 CGPA risk threshold as university policy.",
+        ],
+        "data": {
+            "source": data["source"],
+            "detail": data["source_detail"],
+            "records": data["records"],
+            "at_risk_pct": data["at_risk_pct"],
+            "split": data["split"],
+            "warning": ("SYNTHETIC DATA: all metrics measure recovery of a simulation formula, not accuracy on "
+                        "real students." if synthetic else None),
+        },
         "regression": {
-            "chosen_model": "Gradient Boosting Regressor",
-            "test_mae": 0.0913,
-            "test_rmse": 0.1092,
-            "test_r2": 0.9542,
-            "dummy_mean_baseline_mae": 0.4203,
-            "prev_cgpa_domain_baseline_mae": 0.2496,
-            "error_reduction_vs_mean_pct": 78.3,
-            "error_reduction_vs_prev_cgpa_pct": 63.4,
-            "prediction_interval_95_pct": 0.21,
-            "model_comparison": [
-                {"model": "Gradient Boosting Regressor", "mae": 0.0913, "rmse": 0.1092, "r2": 0.9542, "status": "Selected Champion"},
-                {"model": "Ridge Regression", "mae": 0.0980, "rmse": 0.1171, "r2": 0.9522, "status": "Evaluated Candidate"},
-                {"model": "Linear Regression (OLS)", "mae": 0.0981, "rmse": 0.1172, "r2": 0.9521, "status": "Evaluated Candidate"},
-                {"model": "Random Forest Regressor", "mae": 0.1042, "rmse": 0.1251, "r2": 0.9458, "status": "Evaluated Candidate"},
-                {"model": "Domain Baseline (Final = Previous CGPA)", "mae": 0.2496, "rmse": 0.3063, "r2": 0.6397, "status": "Domain Baseline Ref"},
-                {"model": "Dummy Mean Baseline", "mae": 0.4203, "rmse": 0.5102, "r2": -0.0000, "status": "Naive Baseline Ref"}
-            ]
+            "model": reg["chosen_model"],
+            "test_metrics": reg["test_metrics"],
+            "test_mae_bootstrap_ci95": reg["test_mae_bootstrap_ci95"],
+            "prediction_interval": reg["conformal"],
         },
-        "classification": {
-            "chosen_model": "Class-Weighted Logistic Regression",
-            "risk_cutoff": 2.0,
-            "test_recall": 0.875,
-            "test_precision": 0.280,
-            "test_f1": 0.424,
-            "test_roc_auc": 0.9952,
-            "test_pr_auc": 0.7612,
-            "brier_score_loss": 0.0147,
-            "stratified_5fold_cv_recall": "0.9250 +/- 0.1000 (95% CI: 0.7290 - 1.0000)",
-            "confusion_matrix": {
-                "true_negatives": 974,
-                "false_positives": 18,
-                "false_negatives": 1,
-                "true_positives": 7
-            },
-            "positive_cases_in_test": 8,
-            "total_test_cases": 1000,
-            "class_imbalance_ratio": "0.84% positive class (42 / 5,000 cohort)",
-            "status_caveat": "Recall (87.5%) prioritized over precision to avoid missing at-risk students (only 1 false negative in test split)."
+        "risk": {
+            "model": risk["chosen_model"],
+            "calibration": risk["calibration_method"],
+            "decision_threshold": risk["decision_threshold"],
+            "test_metrics": risk["test_metrics"],
+            "caveat": risk["caveat"],
         },
-        "feature_importance_ranking": [
-            {"feature": "Previous_CGPA", "relative_importance_pct": 86.4, "actionability": "Historical baseline signal (explains ~64% variance alone)"},
-            {"feature": "Attendance_Pct", "relative_importance_pct": 7.8, "actionability": "Primary behavioral lever (classroom engagement)"},
-            {"feature": "Study_Hours_Per_Day", "relative_importance_pct": 4.1, "actionability": "Primary academic lever (independent prep)"},
-            {"feature": "Sleep_Hours", "relative_importance_pct": 1.2, "actionability": "Well-being foundation (cognitive recovery)"},
-            {"feature": "Social_Hours_Week", "relative_importance_pct": 0.5, "actionability": "Extracurricular balance"}
-        ]
+        "ethics": {
+            "protected_attributes_excluded_from_model": report["fairness"].get("gender_ablation") and ["Gender"] or [],
+            "fairness_audit_available": True,
+            "human_in_the_loop": "All outputs are advisory; an adviser must review before any action.",
+            "label_definition": risk["label_definition"],
+        },
+        "limitations": [
+            "Single cohort, cross-sectional features; no causal claims about study hours or sleep.",
+            "Behavioural features are self-reported and may be inaccurate.",
+            risk["caveat"],
+        ] + (["Trained on synthetic data."] if synthetic else []),
     }
 
 
-@app.get("/api/v1/models/benchmark-comparison", tags=["diagnostics"])
-def get_benchmark_comparison() -> dict[str, object]:
-    """Return formal academic benchmarks: Real UCI Student Dataset and Platt Scaling calibration."""
-    from src.ml_benchmark import (
-        get_algorithm_benchmark_comparison,
-        get_uci_real_dataset_benchmark,
-        get_risk_probability_calibration,
-    )
+@app.get("/api/v1/models/external-benchmark", tags=["diagnostics"])
+def get_external_benchmark() -> dict[str, object]:
+    """Real public-dataset benchmark (UCI Student Performance), if it has been run locally."""
+    result = getattr(app.state, "external_benchmark", None)
+    if result:
+        return result
     return {
-        "algorithms": get_algorithm_benchmark_comparison(),
-        "uci_benchmark": get_uci_real_dataset_benchmark(),
-        "calibration": get_risk_probability_calibration(),
+        "status": "not_run",
+        "message": "No external benchmark has been run. Download the UCI 'Student Performance' dataset "
+                   "(Cortez & Silva, 2008), place student-mat.csv / student-por.csv in data/external/, then run "
+                   "`python -m src.external_benchmark`. No figures are shown until they are computed.",
     }
 
 
@@ -650,7 +775,12 @@ def explain_prediction(student: StudentFeatures, target_cgpa: float = 2.00) -> d
     _require_model("prediction", "final_cgpa_regression.joblib")
     pipeline = app.state.prediction_pipeline
     features = student.model_dump()
-    attributions = compute_feature_attribution(pipeline, features)
+    meta = app.state.prediction_metadata or {}
+    attributions = compute_feature_attribution(
+        pipeline, features,
+        background=meta.get("explainer_background"),
+        model_features=meta.get("model_features"),
+    )
     counterfactual = compute_counterfactual_explanation(pipeline, features, target_cgpa=target_cgpa)
     return {
         "local_attribution": attributions,
@@ -677,8 +807,11 @@ def download_faculty_template() -> Response:
 
 
 @app.post("/api/v1/faculty/batch-screen", tags=["faculty"])
-async def batch_screen_cohort(request: Request) -> dict[str, object]:
-    """Batch screen an entire student cohort from uploaded CSV bytes or JSON payload."""
+async def batch_screen_cohort(
+    request: Request,
+    _advisor: dict[str, Any] = Security(require_advisor_role),
+) -> dict[str, object]:
+    """Batch screen a cohort from an uploaded CSV (advisor only)."""
     _require_model("prediction", "final_cgpa_regression.joblib")
     _require_model("risk", "experimental_risk_classifier.joblib")
 
@@ -694,73 +827,29 @@ async def batch_screen_cohort(request: Request) -> dict[str, object]:
         df,
         reg_pipeline=app.state.prediction_pipeline,
         risk_pipeline=app.state.risk_pipeline,
+        risk_threshold=_decision_threshold(),
+        metadata=app.state.prediction_metadata,
     )
     return result
 
 
 # ── Authentication & RBAC Routes ─────────────────────────────────────────────
 
-@app.post("/api/v1/auth/register", tags=["auth"])
-def register(request: RegisterRequest) -> dict[str, object]:
-    """Register a new IILM University student or advisor account.
+def _client_key(request: Request, email: str) -> str:
+    host = request.client.host if request.client else "unknown"
+    return f"{host}|{email.strip().lower()}"
 
-    Email must use the institutional @iilm.edu domain.
-    """
-    # Enforce institutional email domain
-    from src.auth import validate_iilm_email
-    validate_iilm_email(request.email)
 
-    if db.get_user_by_email(request.email):
-        raise HTTPException(status_code=400, detail="An account with this email already exists.")
+def _role_for(email: str, stored_role: str = "student") -> str:
+    """Role comes from the server (database / allow-list), never from the client."""
+    return "advisor" if email.strip().lower() in advisor_allowlist() else stored_role
 
-    hashed = hash_password(request.password)
-    user_id = db.create_user(
-        email=request.email,
-        hashed_password=hashed,
-        full_name=request.full_name,
-        role=request.role if request.role in {"student", "advisor"} else "student",
-        student_id=request.student_id,
-    )
+
+def _session_response(user: dict[str, Any], provider: str | None = None) -> dict[str, object]:
     token = create_access_token(
-        user_id=user_id,
-        email=request.email,
-        role=request.role,
-        full_name=request.full_name,
+        user_id=user["user_id"], email=user["email"], role=user["role"], full_name=user["full_name"],
     )
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "user": {
-            "user_id": user_id,
-            "email": request.email,
-            "full_name": request.full_name,
-            "role": request.role,
-            "student_id": request.student_id,
-        },
-    }
-
-
-@app.post("/api/v1/auth/login", tags=["auth"])
-def login(request: LoginRequest) -> dict[str, object]:
-    """Authenticate with email and password to receive a signed JWT session token."""
-    user = db.get_user_by_email(request.email)
-    if not user and request.email in {"aarav.sharma@iilm.edu", "dr.mehta@iilm.edu", "student@edupredict.ai", "advisor@edupredict.ai"}:
-        try:
-            db.initialize_core_database()
-            user = db.get_user_by_email(request.email)
-        except Exception:
-            pass
-
-    if not user or not verify_password(request.password, user["hashed_password"]):
-        raise HTTPException(status_code=401, detail="Invalid email or password.")
-
-    token = create_access_token(
-        user_id=user["user_id"],
-        email=user["email"],
-        role=user["role"],
-        full_name=user["full_name"],
-    )
-    return {
+    body: dict[str, object] = {
         "access_token": token,
         "token_type": "bearer",
         "user": {
@@ -771,45 +860,99 @@ def login(request: LoginRequest) -> dict[str, object]:
             "student_id": user.get("student_id"),
         },
     }
+    if provider:
+        body["auth_provider"] = provider
+    return body
+
+
+@app.post("/api/v1/auth/register", tags=["auth"])
+def register(request: RegisterRequest) -> dict[str, object]:
+    """Register an IILM student account (@iilm.edu only).
+
+    Advisor privileges cannot be self-assigned; they come from the server-side
+    EDUPREDICT_ADVISOR_EMAILS allow-list.
+    """
+    validate_iilm_email(request.email)
+    validate_password_strength(request.password)
+    if request.role not in {"student", ""}:
+        raise HTTPException(
+            status_code=403,
+            detail="Advisor accounts are provisioned by the university administrator, not by self-registration.",
+        )
+    if db.get_user_by_email(request.email):
+        raise HTTPException(status_code=400, detail="An account with this email already exists.")
+
+    user_id = db.create_user(
+        email=request.email,
+        hashed_password=hash_password(request.password),
+        full_name=request.full_name,
+        role=_role_for(request.email),
+        student_id=None,  # linking to a student record is an administrative action
+    )
+    return _session_response(db.get_user_by_id(user_id))
+
+
+@app.post("/api/v1/auth/login", tags=["auth"])
+def login(request: LoginRequest, http_request: Request) -> dict[str, object]:
+    """Authenticate with email and password to receive a signed, short-lived JWT."""
+    key = _client_key(http_request, request.email)
+    login_throttle.check(key)
+    user = db.get_user_by_email(request.email)
+    if not user or not verify_password(request.password, user["hashed_password"]):
+        login_throttle.record_failure(key)
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    login_throttle.reset(key)
+    if needs_rehash(user["hashed_password"]):
+        db.update_password_hash(user["user_id"], hash_password(request.password))
+    user["role"] = _role_for(user["email"], user["role"])
+    return _session_response(user)
+
+
+def _verify_firebase_token(id_token: str) -> dict[str, Any]:
+    """Verify a Firebase ID token with Google (Identity Toolkit). Never trusts client-supplied email."""
+    api_key = os.environ.get("EDUPREDICT_FIREBASE_API_KEY", "").strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Google sign-in is not configured on this server (set EDUPREDICT_FIREBASE_API_KEY). "
+                   "Use email and password instead.",
+        )
+    import httpx
+
+    try:
+        response = httpx.post(
+            "https://identitytoolkit.googleapis.com/v1/accounts:lookup",
+            params={"key": api_key}, json={"idToken": id_token}, timeout=8.0,
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Could not reach Google to verify the sign-in token.") from exc
+    users = response.json().get("users") if response.status_code == 200 else None
+    if not users:
+        raise HTTPException(status_code=401, detail="Google sign-in token was rejected.")
+    info = users[0]
+    if not info.get("emailVerified"):
+        raise HTTPException(status_code=401, detail="Google account email is not verified.")
+    return info
 
 
 @app.post("/api/v1/auth/firebase-login", tags=["auth"])
 def firebase_google_login(req: FirebaseLoginRequest) -> dict[str, object]:
-    """Exchange a verified Firebase/Google OAuth ID Token for an EduPredict JWT session token."""
-    from src.auth import validate_iilm_email, hash_password
-    # Enforce strictly @iilm.edu email domain
-    validate_iilm_email(req.email)
+    """Exchange a *verified* Firebase/Google ID token for an EduPredict session."""
+    info = _verify_firebase_token(req.id_token)
+    email = str(info.get("email", "")).strip().lower()
+    validate_iilm_email(email)  # enforced on the verified email, not the client's claim
 
-    user = db.get_user_by_email(req.email)
+    user = db.get_user_by_email(email)
     if not user:
-        # Register new student account upon first Google OAuth login
         user_id = db.create_user(
-            email=req.email,
-            hashed_password=hash_password("google_oauth_" + req.id_token[:16]),
-            full_name=req.full_name,
-            role="student",
+            email=email,
+            hashed_password=hash_password(os.urandom(24).hex()),  # no password login for OAuth accounts
+            full_name=str(info.get("displayName") or req.full_name or "IILM Student")[:100],
+            role=_role_for(email),
         )
         user = db.get_user_by_id(user_id)
-    else:
-        user_id = user["user_id"]
-
-    token = create_access_token(
-        user_id=user_id,
-        email=req.email,
-        role=user["role"] if user else "student",
-        full_name=req.full_name,
-    )
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "auth_provider": "google_firebase",
-        "user": {
-            "user_id": user_id,
-            "email": req.email,
-            "full_name": req.full_name,
-            "role": user["role"] if user else "student",
-        },
-    }
+    user["role"] = _role_for(user["email"], user["role"])
+    return _session_response(user, provider="google_firebase")
 
 
 @app.get("/api/v1/auth/me", tags=["auth"])
@@ -889,8 +1032,12 @@ async def list_goals(
 # ── Automated Academic Advisory Email Alerts ─────────────────────────────────
 
 @app.post("/api/v1/alerts/send-warning", tags=["alerts"])
-def send_academic_warning(alert_req: EmailAlertRequest) -> dict[str, object]:
-    """Dispatch an automated academic advisory alert with a 4-week recovery roadmap."""
+def send_academic_warning(
+    alert_req: EmailAlertRequest,
+    _advisor: dict[str, Any] = Security(require_advisor_role),
+) -> dict[str, object]:
+    """Dispatch an advisory alert (advisor only; recipients restricted to the institutional domain)."""
+    validate_iilm_email(alert_req.student_email)
     from src.advisor import build_counselor_recovery_plan
     from src.email_alerts import dispatch_advisory_email
 
@@ -915,8 +1062,11 @@ def send_academic_warning(alert_req: EmailAlertRequest) -> dict[str, object]:
 
 
 @app.post("/api/v1/alerts/preview", tags=["alerts"])
-def preview_academic_warning(alert_req: EmailAlertRequest) -> dict[str, object]:
-    """Generate HTML preview of the academic advisory warning notice."""
+def preview_academic_warning(
+    alert_req: EmailAlertRequest,
+    _advisor: dict[str, Any] = Security(require_advisor_role),
+) -> dict[str, object]:
+    """Generate HTML preview of the academic advisory warning notice (advisor only)."""
     from src.advisor import build_counselor_recovery_plan
     from src.email_alerts import generate_advisory_email_html
 

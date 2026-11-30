@@ -1,12 +1,17 @@
-"""Build local API model artifacts from an authorized project-local dataset."""
+"""Train models from the authorised dataset at data/raw/Student_data.csv.
+
+Without that file, use ``python -m src.build_synthetic_demo_models`` instead;
+its artifacts are stamped ``data_source = "synthetic"`` everywhere.
+"""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-from src.build_demo_risk_artifact import build_artifact as build_risk_artifact
-from src.build_regression_artifact import build_artifact as build_regression_artifact
+import pandas as pd
+
+from src.training import train_all
 
 
 def build_all(project_root: Path | None = None) -> list[Path]:
@@ -17,18 +22,19 @@ def build_all(project_root: Path | None = None) -> list[Path]:
             "Authorized dataset is missing: data/raw/Student_data.csv. "
             "Place an authorized copy at that project-relative path before building models."
         )
-    return [build_regression_artifact(root), build_risk_artifact(root)]
+    train_all(pd.read_csv(data_path), root, data_source="real",
+              source_detail="data/raw/Student_data.csv (authorised institutional dataset)")
+    models = root / "models"
+    return [models / "final_cgpa_regression.joblib", models / "experimental_risk_classifier.joblib"]
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Build ignored local model artifacts from an authorized dataset."
-    )
+    parser = argparse.ArgumentParser(description="Build ignored local model artifacts from an authorized dataset.")
     parser.parse_args()
     project_root = Path(__file__).resolve().parents[1]
-    artifacts = build_all(project_root)
-    for artifact in artifacts:
+    for artifact in build_all(project_root):
         print(artifact.relative_to(project_root))
+    print("evaluation report: models/evaluation_report.json")
 
 
 if __name__ == "__main__":

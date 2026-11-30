@@ -11,6 +11,7 @@ import pandas as pd
 
 from src import api
 from src import db
+from tests.support import advisor_headers, student_headers
 from src.advisor import build_counselor_recovery_plan
 from src.explainability import compute_counterfactual_explanation, compute_feature_attribution
 from src.faculty_screening import get_sample_csv_template, screen_student_cohort, validate_and_parse_csv
@@ -57,25 +58,46 @@ class XaiAndFacultyScreeningTests(unittest.IsolatedAsyncioTestCase):
         }
 
     def test_feature_attribution_structure_and_direction(self):
-        result = compute_feature_attribution(self.reg_bundle["pipeline"], self.sample_at_risk)
+        meta = self.reg_bundle["metadata"]
+        result = compute_feature_attribution(
+            self.reg_bundle["pipeline"], self.sample_at_risk,
+            background=meta["explainer_background"], model_features=meta["model_features"],
+        )
         self.assertIn("predicted_cgpa", result)
         self.assertIn("cohort_baseline_cgpa", result)
-        self.assertIn("feature_attributions", result)
         self.assertGreater(len(result["feature_attributions"]), 0)
 
-        # In at-risk student, Previous_CGPA and Attendance should be penalty drivers
+        # An at-risk student's weak prior CGPA must pull the estimate below the cohort baseline.
         prev_attr = next(a for a in result["feature_attributions"] if a["feature"] == "Previous_CGPA")
         self.assertLess(prev_attr["point_contribution"], 0.0)
         self.assertEqual(prev_attr["direction"], "penalty")
+
+    def test_shapley_values_are_exactly_additive(self):
+        meta = self.reg_bundle["metadata"]
+        for student in (self.sample_at_risk, self.sample_high):
+            result = compute_feature_attribution(
+                self.reg_bundle["pipeline"], student,
+                background=meta["explainer_background"], model_features=meta["model_features"],
+            )
+            total = sum(a["point_contribution"] for a in result["feature_attributions"])
+            # contributions are rounded to 3 dp each, so allow 7 * 0.0005
+            self.assertAlmostEqual(total, result["net_points_from_cohort_mean"], delta=0.005)
+            self.assertLess(result["additivity_error"], 1e-6)
+
+    def test_gender_is_not_a_model_input(self):
+        pipe = self.reg_bundle["pipeline"]
+        male = pd.DataFrame([{**self.sample_high, "Gender": "Male"}])
+        female = pd.DataFrame([{**self.sample_high, "Gender": "Female"}])
+        self.assertEqual(float(pipe.predict(male)[0]), float(pipe.predict(female)[0]))
+        self.assertIn("Gender", self.reg_bundle["metadata"]["excluded_from_model"])
 
     def test_counterfactual_explanation_finds_action_path(self):
         cf = compute_counterfactual_explanation(
             self.reg_bundle["pipeline"], self.sample_at_risk, target_cgpa=2.00
         )
-        self.assertIn(cf["status"], ["counterfactual_found", "already_achieved"])
+        self.assertIn(cf["status"], ["counterfactual_found", "already_achieved", "target_unreachable_by_lifestyle_alone"])
         if cf["status"] == "counterfactual_found":
             self.assertGreaterEqual(cf["projected_cgpa_with_actions"], 2.00)
-            self.assertIn("action_plan", cf)
             self.assertGreater(len(cf["action_plan"]), 0)
 
     def test_counselor_recovery_plan_generation(self):
@@ -128,6 +150,7 @@ class XaiAndFacultyScreeningTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(data["four_week_curriculum_roadmap"]), 4)
 
     async def test_api_faculty_batch_endpoints(self):
+        db.initialize_core_database()
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=api.app), base_url="http://testserver"
         ) as client:
@@ -135,28 +158,35 @@ class XaiAndFacultyScreeningTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(template_res.status_code, 200)
             self.assertIn("text/csv", template_res.headers.get("content-type", ""))
 
-            screen_res = await client.post(
-                "/api/v1/faculty/batch-screen",
-                content=template_res.content,
-                headers={"Content-Type": "text/csv"},
-            )
+            def post(headers=None):
+                return client.post("/api/v1/faculty/batch-screen", content=template_res.content,
+                                   headers={"Content-Type": "text/csv", **(headers or {})})
+
+            self.assertEqual((await post()).status_code, 401)
+            login = await client.post("/api/v1/auth/login",
+                                      json={"email": "aarav.sharma@iilm.edu", "password": "student123"})
+            student = {"Authorization": f"Bearer {login.json()['access_token']}"}
+            self.assertEqual((await post(student)).status_code, 403)
+
+            login = await client.post("/api/v1/auth/login",
+                                      json={"email": "dr.mehta@iilm.edu", "password": "advisor123"})
+            advisor = {"Authorization": f"Bearer {login.json()['access_token']}"}
+            screen_res = await post(advisor)
             self.assertEqual(screen_res.status_code, 200)
             data = screen_res.json()
             self.assertEqual(data["total_screened"], 5)
+            self.assertIn("risk_decision_threshold", data)
+            self.assertIn("needs_manual_review", data["students"][0])
 
     async def test_auth_registration_login_and_me(self):
-        # Initialize DB and demo accounts
         db.initialize_core_database()
-
         from src.auth import hash_password, verify_password, create_access_token, decode_access_token
 
-        # 1. Password hashing
         h = hash_password("secret123")
         self.assertTrue(verify_password("secret123", h))
         self.assertFalse(verify_password("wrong", h))
 
-        # 2. JWT token encoding / decoding
-        tok = create_access_token(user_id=99, email="test@edupredict.ai", role="student", full_name="Test Student")
+        tok = create_access_token(user_id=99, email="test@iilm.edu", role="student", full_name="Test Student")
         payload = decode_access_token(tok)
         self.assertEqual(payload["sub"], "99")
         self.assertEqual(payload["role"], "student")
@@ -164,44 +194,26 @@ class XaiAndFacultyScreeningTests(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=api.app), base_url="http://testserver"
         ) as client:
-            # 3. Test Demo Student Login
             login_res = await client.post(
                 "/api/v1/auth/login",
-                json={"email": "student@edupredict.ai", "password": "student123"},
+                json={"email": "aarav.sharma@iilm.edu", "password": "student123"},
             )
             self.assertEqual(login_res.status_code, 200)
             login_data = login_res.json()
-            self.assertIn("access_token", login_data)
             self.assertEqual(login_data["user"]["role"], "student")
-            token = login_data["access_token"]
+            headers = {"Authorization": f"Bearer {login_data['access_token']}"}
 
-            # 4. Test /api/v1/auth/me
-            me_res = await client.get(
-                "/api/v1/auth/me",
-                headers={"Authorization": f"Bearer {token}"},
-            )
+            me_res = await client.get("/api/v1/auth/me", headers=headers)
             self.assertEqual(me_res.status_code, 200)
-            me_data = me_res.json()
-            self.assertEqual(me_data["user"]["email"], "student@edupredict.ai")
+            self.assertEqual(me_res.json()["user"]["email"], "aarav.sharma@iilm.edu")
 
-            # 5. Test Goal Saving & Retrieval
             goal_res = await client.post(
-                "/api/v1/auth/goals",
-                headers={"Authorization": f"Bearer {token}"},
-                json={
-                    "target_cgpa": 3.50,
-                    "action_plan": {"attendance_boost": 10.0, "study_hours_boost": 2.0},
-                },
+                "/api/v1/auth/goals", headers=headers,
+                json={"target_cgpa": 3.50, "action_plan": {"attendance_boost": 10.0, "study_hours_boost": 2.0}},
             )
             self.assertEqual(goal_res.status_code, 200)
             self.assertEqual(goal_res.json()["status"], "saved")
-
-            list_goals_res = await client.get(
-                "/api/v1/auth/goals",
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            self.assertEqual(list_goals_res.status_code, 200)
-            goals = list_goals_res.json()
+            goals = (await client.get("/api/v1/auth/goals", headers=headers)).json()
             self.assertGreaterEqual(len(goals), 1)
 
 

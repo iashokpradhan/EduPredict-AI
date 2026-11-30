@@ -30,6 +30,16 @@ jobs:
         run: |
           python -m src.build_synthetic_demo_models
 
+      - name: Syntax-check frontend scripts
+        run: |
+          python - <<'PY'
+          import re
+          html = open("frontend/index.html").read()
+          open("/tmp/inline.js", "w").write("\n".join(re.findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", html, re.S)))
+          PY
+          node --check /tmp/inline.js
+          node --check frontend/static/js/interactions.js
+
       - name: Run Full Test Suite
         run: |
           python -m unittest discover tests -v

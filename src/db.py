@@ -415,47 +415,122 @@ def get_cohort_summary(database_url: str | None = None) -> dict[str, Any]:
         return _fallback_static_cohort_summary()
 
 
-def get_powerbi_summary(database_url: str | None = None) -> dict[str, Any]:
-    """Return structured Power BI star-schema reporting metrics and DAX measure snapshots."""
-    cohort = get_cohort_summary(database_url)
+def _placeholder(database_url: str | None) -> str:
+    return "%s" if get_database_engine_type(database_url or get_database_url()) == "postgresql" else "?"
 
-    dax_measures = {
-        "Total_Students": cohort.get("total_records", 5000),
-        "Avg_CGPA": cohort.get("avg_final_cgpa", 3.27),
-        "Avg_Attendance_Pct": cohort.get("avg_attendance", 83.8),
-        "Avg_Daily_Study_Hrs": cohort.get("avg_study_hours", 4.5),
-        "At_Risk_Students": cohort.get("at_risk_count", 42),
-        "At_Risk_Rate_Pct": cohort.get("at_risk_rate_pct", 0.84),
-        "Intervention_Target_Students": cohort.get("at_risk_count", 42) + cohort.get("performance_bands", {}).get("lower_second", 1028),
+
+def _val(row: Any, index: int, key: str) -> Any:
+    return row[key] if hasattr(row, "keys") else row[index]
+
+
+def get_cohort_slice(
+    major: str | None = None,
+    attendance_min: float | None = None,
+    attendance_max: float | None = None,
+    at_risk_only: bool = False,
+    database_url: str | None = None,
+) -> dict[str, Any]:
+    """Live aggregate for a slicer selection (replaces client-side hard-coded numbers)."""
+    ph = _placeholder(database_url)
+    where, params = [], []
+    if major:
+        where.append(f"s.major = {ph}"); params.append(major)
+    if attendance_min is not None:
+        where.append(f"ar.attendance_pct >= {ph}"); params.append(float(attendance_min))
+    if attendance_max is not None:
+        where.append(f"ar.attendance_pct < {ph}"); params.append(float(attendance_max))
+    if at_risk_only:
+        where.append("ar.final_cgpa < 2.0")
+    clause = ("WHERE " + " AND ".join(where)) if where else ""
+    sql = f"""
+        SELECT COUNT(*) AS n,
+               AVG(ar.final_cgpa) AS avg_cgpa,
+               AVG(ar.attendance_pct) AS avg_att,
+               SUM(CASE WHEN ar.final_cgpa < 2.0 THEN 1 ELSE 0 END) AS at_risk
+        FROM academic_records ar JOIN students s ON s.student_id = ar.student_id {clause}
+    """
+    with get_connection(database_url) as conn:
+        row = conn.execute(sql, params).fetchone()
+    n = int(_val(row, 0, "n") or 0)
+    at_risk = int(_val(row, 3, "at_risk") or 0)
+    return {
+        "students": n,
+        "avg_cgpa": round(float(_val(row, 1, "avg_cgpa")), 2) if n else None,
+        "avg_attendance": round(float(_val(row, 2, "avg_att")), 1) if n else None,
+        "at_risk_count": at_risk,
+        "at_risk_rate_pct": round(at_risk / n * 100, 2) if n else 0.0,
     }
 
+
+def get_cgpa_percentile(cgpa: float, database_url: str | None = None) -> dict[str, Any]:
+    """Share of the reference cohort whose final CGPA is below ``cgpa`` (computed live)."""
+    ph = _placeholder(database_url)
+    with get_connection(database_url) as conn:
+        row = conn.execute(
+            f"SELECT COUNT(*) AS n, SUM(CASE WHEN final_cgpa < {ph} THEN 1 ELSE 0 END) AS below FROM academic_records",
+            (float(cgpa),),
+        ).fetchone()
+    n = int(_val(row, 0, "n") or 0)
+    below = int(_val(row, 1, "below") or 0)
+    return {"cohort_size": n, "percentile": round(below / n * 100, 1) if n else None}
+
+
+def _bracket_impact(column: str, brackets: list[tuple[str, str]], database_url: str | None) -> list[dict[str, Any]]:
+    """Group records into labelled brackets with one SQL query per bracket."""
+    out = []
+    with get_connection(database_url) as conn:
+        for label, condition in brackets:
+            row = conn.execute(
+                f"SELECT COUNT(*) AS n, AVG(final_cgpa) AS avg_cgpa, "
+                f"SUM(CASE WHEN final_cgpa < 2.0 THEN 1 ELSE 0 END) AS at_risk "
+                f"FROM academic_records WHERE {condition.format(col=column)}"
+            ).fetchone()
+            n = int(_val(row, 0, "n") or 0)
+            out.append({
+                "bracket": label, "students": n,
+                "avg_cgpa": round(float(_val(row, 1, "avg_cgpa")), 2) if n else None,
+                "risk_pct": round(int(_val(row, 2, "at_risk") or 0) / n * 100, 2) if n else 0.0,
+            })
+    return out
+
+
+def get_powerbi_summary(database_url: str | None = None) -> dict[str, Any]:
+    """Star-schema reporting metrics; every figure is a live SQL aggregate."""
+    cohort = get_cohort_summary(database_url)
+    bands = cohort.get("performance_bands", {})
+    at_risk = int(cohort.get("at_risk_count") or 0)
+
+    dax_measures = {
+        "Total_Students": cohort.get("total_records", 0),
+        "Avg_CGPA": cohort.get("avg_final_cgpa"),
+        "Avg_Attendance_Pct": cohort.get("avg_attendance"),
+        "Avg_Daily_Study_Hrs": cohort.get("avg_study_hours"),
+        "At_Risk_Students": at_risk,
+        "At_Risk_Rate_Pct": cohort.get("at_risk_rate_pct", 0.0),
+        "Intervention_Target_Students": at_risk + int(bands.get("lower_second") or 0),
+    }
     star_schema = {
         "fact_tables": ["v_powerbi_academic_facts", "v_powerbi_prediction_logs"],
         "dimension_tables": ["v_powerbi_student_dim", "dim_academic_calendar"],
         "aggregates_view": "v_powerbi_major_aggregates",
         "modeling_pattern": "Star Schema (Kimball Methodology) with 1-to-many single-direction filtering",
     }
-
-    attendance_impact = [
-        {"bracket": "90%+", "avg_cgpa": 3.62, "students": 1420, "risk_pct": 0.05},
-        {"bracket": "80-89%", "avg_cgpa": 3.31, "students": 2180, "risk_pct": 0.32},
-        {"bracket": "70-79%", "avg_cgpa": 2.88, "students": 1150, "risk_pct": 2.15},
-        {"bracket": "<70%", "avg_cgpa": 2.14, "students": 250, "risk_pct": 11.20},
-    ]
-
-    study_time_impact = [
-        {"bracket": "6+ Hours", "avg_cgpa": 3.71, "students": 980},
-        {"bracket": "4-6 Hours", "avg_cgpa": 3.38, "students": 2410},
-        {"bracket": "2-4 Hours", "avg_cgpa": 2.94, "students": 1390},
-        {"bracket": "<2 Hours", "avg_cgpa": 2.31, "students": 220},
-    ]
+    has_data = bool(cohort.get("total_records"))
+    attendance_impact = _bracket_impact("attendance_pct", [
+        ("90%+", "{col} >= 90"), ("80-89%", "{col} >= 80 AND {col} < 90"),
+        ("70-79%", "{col} >= 70 AND {col} < 80"), ("<70%", "{col} < 70"),
+    ], database_url) if has_data else []
+    study_time_impact = _bracket_impact("study_hours_per_day", [
+        ("6+ Hours", "{col} >= 6"), ("4-6 Hours", "{col} >= 4 AND {col} < 6"),
+        ("2-4 Hours", "{col} >= 2 AND {col} < 4"), ("<2 Hours", "{col} < 2"),
+    ], database_url) if has_data else []
 
     return {
-        "status": "ready",
+        "status": "ready" if has_data else "no_data",
         "dax_measures": dax_measures,
         "star_schema": star_schema,
         "majors": cohort.get("majors", []),
-        "performance_bands": cohort.get("performance_bands", {}),
+        "performance_bands": bands,
         "attendance_impact": attendance_impact,
         "study_time_impact": study_time_impact,
         "bi_architect": "Ashok Pradhan",
@@ -463,32 +538,16 @@ def get_powerbi_summary(database_url: str | None = None) -> dict[str, Any]:
 
 
 def _fallback_static_cohort_summary() -> dict[str, Any]:
-    """Benchmark summary from local 5,000 student dataset analysis."""
+    """Returned only when the analytics database holds no records (nothing is invented)."""
     return {
-        "status": "benchmark_fallback",
-        "total_records": 5000,
-        "avg_final_cgpa": 3.27,
-        "avg_previous_cgpa": 3.09,
-        "avg_attendance": 83.8,
-        "avg_study_hours": 4.5,
-        "avg_sleep_hours": 7.0,
-        "avg_social_hours": 8.0,
-        "at_risk_count": 42,
-        "at_risk_rate_pct": 0.84,
-        "majors": [
-            {"major": "Psychology", "student_count": 869, "avg_cgpa": 3.29, "avg_attendance": 84.1, "avg_study_hours": 4.6, "at_risk_count": 6},
-            {"major": "Mathematics", "student_count": 859, "avg_cgpa": 3.28, "avg_attendance": 83.9, "avg_study_hours": 4.5, "at_risk_count": 7},
-            {"major": "Computer Science", "student_count": 795, "avg_cgpa": 3.27, "avg_attendance": 83.7, "avg_study_hours": 4.5, "at_risk_count": 7},
-            {"major": "Economics", "student_count": 835, "avg_cgpa": 3.27, "avg_attendance": 83.6, "avg_study_hours": 4.5, "at_risk_count": 8},
-            {"major": "Engineering", "student_count": 799, "avg_cgpa": 3.26, "avg_attendance": 83.5, "avg_study_hours": 4.5, "at_risk_count": 7},
-            {"major": "Business", "student_count": 843, "avg_cgpa": 3.26, "avg_attendance": 83.7, "avg_study_hours": 4.5, "at_risk_count": 7},
-        ],
-        "performance_bands": {
-            "first_class": 1820,
-            "upper_second": 2110,
-            "lower_second": 1028,
-            "at_risk": 42,
-        },
+        "status": "no_data",
+        "message": "The analytics database is empty. Run a model build, then restart the server to seed it.",
+        "total_records": 0,
+        "avg_final_cgpa": None, "avg_previous_cgpa": None, "avg_attendance": None,
+        "avg_study_hours": None, "avg_sleep_hours": None, "avg_social_hours": None,
+        "at_risk_count": 0, "at_risk_rate_pct": 0.0,
+        "majors": [],
+        "performance_bands": {"first_class": 0, "upper_second": 0, "lower_second": 0, "at_risk": 0},
     }
 
 
@@ -606,9 +665,19 @@ def get_student_goals(user_id: int, database_url: str | None = None) -> list[dic
         ]
 
 
+def update_password_hash(user_id: int, hashed_password: str, database_url: str | None = None) -> None:
+    """Replace a stored password hash (used to upgrade legacy hashes on login)."""
+    with get_connection(database_url) as conn:
+        conn.execute("UPDATE users SET hashed_password = ? WHERE user_id = ?", (hashed_password, user_id))
+
+
 def seed_default_demo_users(database_url: str | None = None) -> None:
-    """Seed student and advisor demo accounts if they do not exist."""
+    """Seed demo accounts unless EDUPREDICT_DEMO_USERS=0 (disable on real deployments)."""
+    import os
     from src.auth import hash_password
+
+    if os.environ.get("EDUPREDICT_DEMO_USERS", "1").strip() == "0":
+        return
 
     # Check if student S00001 exists in students table
     has_student = False

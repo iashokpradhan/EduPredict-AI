@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,10 +10,8 @@
   <!-- Google Fonts: Plus Jakarta Sans (Minimal Headings), Inter (Body), JetBrains Mono (Metrics) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 
-  <!-- Canvas Confetti CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 
   <!-- Motion & Tactile Interaction Styles -->
   <link rel="stylesheet" href="static/css/motion.css">
@@ -946,31 +944,27 @@
       overscroll-behavior-x: contain;
     }
   </style>
+  <link rel="stylesheet" href="static/css/editorial.css">
 </head>
 <body>
   <!-- Aurora Background Mesh Blobs -->
-  <div class="aurora-bg" aria-hidden="true">
-    <div class="aurora-blob blob-1"></div>
-    <div class="aurora-blob blob-2"></div>
-    <div class="aurora-blob blob-3"></div>
-  </div>
+  
 
   <header>
     <div class="header-top-bar">
-      <div class="brand-pill" style="background: #F4EDE0; padding: 6px 16px; border: 1px solid rgba(20, 33, 61, 0.15); border-radius: 9999px; box-shadow: 0 4px 16px rgba(0,0,0,0.22); display: inline-flex; align-items: center; gap: 10px;">
-        <img src="static/iilm_logo.png" alt="IILM University" style="height: 24px; width: auto; vertical-align: middle; display: block;">
-        <span style="font-size: 0.75rem; font-weight: 800; color: #14213D; letter-spacing: 0.06em; border-left: 1px solid rgba(20,33,61,0.2); padding-left: 10px;">EDUPREDICT AI</span>
+      <div class="brand-lockup">
+        <span class="logo-plate"><img src="static/iilm_logo.png" alt="IILM University"></span>
+        <span class="brand-wordmark">EduPredict AI</span>
       </div>
       <div class="header-controls">
-        <button id="btn-presentation-mode" class="header-pill-btn coral-cta" type="button" aria-label="Toggle Presentation Mode">🎬 Presentation Mode</button>
+        <button id="btn-presentation-mode" class="header-pill-btn coral-cta" type="button" aria-label="Toggle Presentation Mode">Presentation mode</button>
         <button id="btn-auth-modal" class="header-pill-btn" type="button" aria-label="Sign In">Sign In</button>
-        <button id="theme-toggle" class="header-pill-btn" type="button" aria-label="Toggle Theme">☀️ Cream</button>
-        <button id="sound-toggle" class="header-pill-btn" type="button" aria-label="Toggle Sound">🔇 Muted</button>
+        <button id="theme-toggle" class="header-pill-btn" type="button" aria-label="Toggle Theme">Navy mode</button>
       </div>
     </div>
     <div class="header-content">
       <div id="hero-greeting" class="hero-greeting">IILM University · Predictive Academic Intelligence</div>
-      <h1 class="gradient-title">Student Performance Prediction &amp; Early Support System</h1>
+      <h1 class="gradient-title">Forecasting student success, <em>early enough to act.</em></h1>
       <p class="hero-tagline">Proactive CGPA trajectory forecasting, calibrated risk screening, explainable feature attribution, and personalized 4-week recovery roadmaps.</p>
     </div>
   </header>
@@ -987,6 +981,8 @@
     <span class="status-pulse-dot waking"></span> Checking app and model availability…
   </div>
 
+  <div id="data-source-banner" class="notice" role="note" hidden style="max-width:1240px;margin:12px auto 0;"></div>
+
   <!-- TAB 1: STUDENT ASSESSMENT & PLANNER -->
   <main id="view-student" class="tab-view">
     <section aria-labelledby="form-title">
@@ -994,12 +990,12 @@
       <p class="intro">Enter your pre-semester academic indicators. IILM student IDs and final CGPA are excluded to prevent data leakage — only behavioural inputs are used for prediction.</p>
 
       <div class="presets-container">
-        <div class="presets-label"><span class="sticker-emoji">⚡</span> Quick Demo Presets (IILM Student Profiles)</div>
+        <div class="presets-label">Quick Demo Presets (IILM Student Profiles)</div>
         <div class="preset-chips">
-          <button class="preset-btn" type="button" data-preset="high_achiever"><span class="sticker-emoji">🌟</span> High Achiever (CS)</button>
-          <button class="preset-btn" type="button" data-preset="balanced_student"><span class="sticker-emoji">⚖️</span> Balanced Average (BBA)</button>
-          <button class="preset-btn" type="button" data-preset="at_risk_student"><span class="sticker-emoji">⚠️</span> Academic At-Risk (Eng)</button>
-          <button class="preset-btn" type="button" data-preset="sleep_deprived"><span class="sticker-emoji">🌙</span> Sleep Deprived (Psych)</button>
+          <button class="preset-btn" type="button" data-preset="high_achiever">High Achiever (CS)</button>
+          <button class="preset-btn" type="button" data-preset="balanced_student">Balanced Average (BBA)</button>
+          <button class="preset-btn" type="button" data-preset="at_risk_student">Academic At-Risk (Eng)</button>
+          <button class="preset-btn" type="button" data-preset="sleep_deprived">Sleep Deprived (Psych)</button>
         </div>
       </div>
 
@@ -1067,7 +1063,7 @@
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 8px;">
         <h2 id="results-title" style="margin: 0;">Results &amp; Diagnostics</h2>
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <button id="btn-email-alert" type="button" class="btn-secondary" style="display: none; border-color: rgba(255, 107, 91, 0.5); color: var(--coral);">📧 Send Early Alert</button>
+          <button id="btn-email-alert" type="button" class="btn-secondary" style="display: none; border-color: rgba(255, 107, 91, 0.5); color: var(--coral);">Send Early Alert</button>
           <button id="btn-print-report" type="button" class="btn-secondary" style="display: none;">🖨️ Export Dossier</button>
         </div>
       </div>
@@ -1187,8 +1183,7 @@
           <span style="font-size: 0.76rem; padding: 5px 12px; background: rgba(255, 107, 91, 0.14); border: 1px solid rgba(255, 107, 91, 0.38); border-radius: var(--radius-pill); color: var(--coral); font-weight: 700;">
             Power BI Star Schema Ready
           </span>
-          <button id="btn-toggle-powerbi" type="button" class="btn-secondary" style="background: var(--coral); color: #0B132B; border: none; font-weight: 700; padding: 8px 16px;">
-            ⚡ Interactive Power BI Studio
+          <button id="btn-toggle-powerbi" type="button" class="btn-secondary" style="background: var(--coral); color: #0B132B; border: none; font-weight: 700; padding: 8px 16px;">Interactive Power BI Studio
           </button>
         </div>
       </div>
@@ -1206,7 +1201,7 @@
         <!-- Power BI Slicers / Interactive Filters -->
         <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; padding: 10px 14px; background: rgba(244, 237, 224, 0.04); border: 1px solid var(--border-glass); border-radius: 12px;">
           <div style="font-size: 0.78rem; color: var(--text-muted); display: flex; align-items: center; margin-right: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Slicers:</div>
-          <button class="pbi-filter-chip active" data-filter="all" type="button">All Cohorts (5,000)</button>
+          <button class="pbi-filter-chip active" data-filter="all" type="button">All cohorts</button>
           <button class="pbi-filter-chip" data-filter="cs" type="button">Computer Science</button>
           <button class="pbi-filter-chip" data-filter="business" type="button">Business</button>
           <button class="pbi-filter-chip" data-filter="eng" type="button">Engineering</button>
@@ -1222,19 +1217,19 @@
             <div style="display: flex; flex-direction: column; gap: 9px; font-size: 0.85rem;">
               <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-glass); padding-bottom: 5px;">
                 <span style="color: var(--text-muted);">[Total Students]</span>
-                <strong id="pbi-dax-students" style="color: var(--mint);">5,000</strong>
+                <strong id="pbi-dax-students" style="color: var(--mint);">—</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-glass); padding-bottom: 5px;">
                 <span style="color: var(--text-muted);">[Cohort Avg CGPA]</span>
-                <strong id="pbi-dax-cgpa" style="color: var(--cream);">3.27</strong>
+                <strong id="pbi-dax-cgpa" style="color: var(--cream);">—</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-glass); padding-bottom: 5px;">
                 <span style="color: var(--text-muted);">[Attendance Rate]</span>
-                <strong id="pbi-dax-att" style="color: var(--mint);">83.8%</strong>
+                <strong id="pbi-dax-att" style="color: var(--mint);">—</strong>
               </div>
               <div style="display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border-glass); padding-bottom: 5px;">
                 <span style="color: var(--text-muted);">[At-Risk Prevalence]</span>
-                <strong id="pbi-dax-risk" style="color: var(--coral);">0.84% (42)</strong>
+                <strong id="pbi-dax-risk" style="color: var(--coral);">—</strong>
               </div>
             </div>
           </div>
@@ -1242,34 +1237,8 @@
           <!-- Attendance vs CGPA Correlation Visual -->
           <div class="card" style="padding: 18px; background: var(--bg-surface); border-radius: 14px; border: 1px solid var(--border-glass);">
             <div style="font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--coral); font-weight: 700; margin-bottom: 10px;">Attendance Bracket Impact (DAX)</div>
-            <div style="display: flex; flex-direction: column; gap: 10px; font-size: 0.82rem;">
-              <div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                  <span>90%+ Attendance (1,420 students)</span>
-                  <strong style="color: var(--mint);">3.62 Avg CGPA</strong>
-                </div>
-                <div style="height: 6px; background: rgba(244, 237, 224, 0.08); border-radius: 999px; overflow: hidden;">
-                  <div style="width: 90.5%; height: 100%; background: var(--mint);"></div>
-                </div>
-              </div>
-              <div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                  <span>80-89% Attendance (2,180 students)</span>
-                  <strong style="color: var(--cream);">3.31 Avg CGPA</strong>
-                </div>
-                <div style="height: 6px; background: rgba(244, 237, 224, 0.08); border-radius: 999px; overflow: hidden;">
-                  <div style="width: 82.7%; height: 100%; background: var(--cream);"></div>
-                </div>
-              </div>
-              <div>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                  <span>&lt;70% Attendance (250 students)</span>
-                  <strong style="color: var(--coral);">2.14 Avg CGPA</strong>
-                </div>
-                <div style="height: 6px; background: rgba(244, 237, 224, 0.08); border-radius: 999px; overflow: hidden;">
-                  <div style="width: 53.5%; height: 100%; background: var(--coral);"></div>
-                </div>
-              </div>
+            <div id="impact-attendance" style="display: flex; flex-direction: column; gap: 10px; font-size: 0.82rem;">
+              <span class="small">Loading live SQL brackets…</span>
             </div>
           </div>
 
@@ -1289,27 +1258,27 @@
       <div class="kpi-deck" id="cohort-kpis">
         <div class="kpi-tile">
           <div class="kpi-label">Total Cohort</div>
-          <div class="kpi-number" id="kpi-total">5,000</div>
+          <div class="kpi-number" id="kpi-total">—</div>
           <div class="kpi-sub">Registered student records</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">Average Final CGPA</div>
-          <div class="kpi-number" id="kpi-cgpa">3.27</div>
+          <div class="kpi-number" id="kpi-cgpa">—</div>
           <div class="kpi-sub">On a 4.00 scale</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">Average Attendance</div>
-          <div class="kpi-number" id="kpi-att">83.8%</div>
+          <div class="kpi-number" id="kpi-att">—</div>
           <div class="kpi-sub">Classroom presence</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">Daily Study Time</div>
-          <div class="kpi-number" id="kpi-study">4.5 hrs</div>
+          <div class="kpi-number" id="kpi-study">—</div>
           <div class="kpi-sub">Independent prep / day</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">At-Risk Rate</div>
-          <div class="kpi-number" style="color: var(--coral);" id="kpi-risk">0.84%</div>
+          <div class="kpi-number" style="color: var(--coral);" id="kpi-risk">—</div>
           <div class="kpi-sub">42 students (CGPA &lt; 2.0)</div>
         </div>
       </div>
@@ -1337,22 +1306,22 @@
       <div class="kpi-deck" style="margin-top: 12px;">
         <div class="kpi-tile">
           <div class="kpi-label">First Class Honors (3.50 - 4.00)</div>
-          <div class="kpi-number" style="color: var(--mint);" id="band-first">1,806</div>
+          <div class="kpi-number" style="color: var(--mint);" id="band-first">—</div>
           <div class="kpi-sub">36.1% of student cohort</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">Upper Second Class (3.00 - 3.49)</div>
-          <div class="kpi-number" id="band-upper">1,734</div>
+          <div class="kpi-number" id="band-upper">—</div>
           <div class="kpi-sub">34.7% of student cohort</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">Lower Second Class (2.00 - 2.99)</div>
-          <div class="kpi-number" id="band-lower">1,418</div>
+          <div class="kpi-number" id="band-lower">—</div>
           <div class="kpi-sub">28.4% of student cohort</div>
         </div>
         <div class="kpi-tile">
           <div class="kpi-label">At-Risk Warning (&lt; 2.00)</div>
-          <div class="kpi-number" style="color: var(--coral);" id="band-risk">42</div>
+          <div class="kpi-number" style="color: var(--coral);" id="band-risk">—</div>
           <div class="kpi-sub">0.8% of student cohort</div>
         </div>
       </div>
@@ -1365,8 +1334,8 @@
             <p class="intro" style="margin: 4px 0 0;">Screen an entire class or department CSV (up to 500 students) in milliseconds.</p>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button id="btn-demo-batch" type="button" class="btn-secondary" style="border-color: var(--coral); color: var(--coral);">⚡ Run 10-Student Demo Batch</button>
-            <button id="btn-download-template" type="button" class="btn-secondary">📥 CSV Template</button>
+            <button id="btn-demo-batch" type="button" class="btn-secondary" style="border-color: var(--coral); color: var(--coral);">Run 10-Student Demo Batch</button>
+            <button id="btn-download-template" type="button" class="btn-secondary">CSV Template</button>
             <label class="btn-secondary" style="background: var(--coral); color: #0B132B; font-weight: 700; cursor: pointer; padding: 8px 16px; border-radius: var(--radius-pill); border: none;">
               📤 Upload Cohort CSV
               <input id="input-batch-csv" type="file" accept=".csv" style="display: none;">
@@ -1381,173 +1350,39 @@
   <!-- TAB 3: MODEL DIAGNOSTICS & METRICS -->
   <main id="view-diagnostics" class="tab-view hidden">
     <section class="full-width-section">
-      <h2>Machine Learning Model Benchmarks &amp; Diagnostics</h2>
-      <p class="intro">Comparative evaluation of candidate algorithms on held-out test data (1,000 records). Preprocessing was fitted inside cross-validation folds to eliminate data leakage.</p>
+      <h2>Model Evidence &amp; Diagnostics</h2>
+      <p class="intro">Every figure here is computed by the training pipeline on a held-out test split and read from the API. Nothing on this page is typed in by hand.</p>
+      <div id="diag-status" class="status" role="status">Loading evaluation report…</div>
+      <div id="diag-provenance"></div>
+      <div class="kpi-deck" id="diag-kpis"></div>
 
-      <div class="kpi-deck">
-        <div class="kpi-tile">
-          <div class="kpi-label">Regression Champion</div>
-          <div class="kpi-number" style="font-size: 1.45rem; color: var(--mint);">Gradient Boosting</div>
-          <div class="kpi-sub">Test MAE: 0.0965 · R²: 0.9536</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Error Reduction</div>
-          <div class="kpi-number" style="color: var(--cream);">78.2%</div>
-          <div class="kpi-sub">Compared to Dummy Baseline</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Risk Classification</div>
-          <div class="kpi-number" style="font-size: 1.45rem; color: var(--coral);">Logistic Reg.</div>
-          <div class="kpi-sub">Recall: 87.5% · ROC-AUC: 0.995</div>
-        </div>
-        <div class="kpi-tile">
-          <div class="kpi-label">Evaluation Caveat</div>
-          <div class="kpi-number" style="font-size: 1.45rem; color: var(--amber);">8 / 1,000</div>
-          <div class="kpi-sub">Positive test cases (rare class)</div>
-        </div>
-      </div>
+      <h3 style="margin-top:28px;">Regression candidates (5-fold CV on training split; test metrics on held-out data)</h3>
+      <div style="overflow-x:auto;"><table class="data-table"><thead><tr>
+        <th>Model</th><th>CV MAE</th><th>Test MAE</th><th>Test RMSE</th><th>Test R²</th><th>Selected</th></tr></thead>
+        <tbody id="diag-reg-tbody"></tbody></table></div>
+      <p class="small" id="diag-conformal"></p>
 
-      <h3 style="margin-top: 28px; font-size: 1.1rem; color: var(--cream);">Candidate Regressor Comparison</h3>
-      <div style="overflow-x: auto;">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Model Architecture</th>
-              <th>Test MAE</th>
-              <th>Test RMSE</th>
-              <th>R² Score</th>
-              <th>Selection Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr style="background: rgba(82, 183, 136, 0.09); font-weight: 600;">
-              <td>Gradient Boosting Regressor</td>
-              <td>0.0965</td>
-              <td>0.1153</td>
-              <td>0.9536</td>
-              <td><span class="badge risk-low">Selected Champion</span></td>
-            </tr>
-            <tr>
-              <td>Ridge Regression</td>
-              <td>0.0980</td>
-              <td>0.1171</td>
-              <td>0.9522</td>
-              <td>Evaluated Candidate</td>
-            </tr>
-            <tr>
-              <td>Linear Regression (OLS)</td>
-              <td>0.0981</td>
-              <td>0.1172</td>
-              <td>0.9521</td>
-              <td>Evaluated Candidate</td>
-            </tr>
-            <tr>
-              <td>Random Forest Regressor</td>
-              <td>0.1042</td>
-              <td>0.1251</td>
-              <td>0.9458</td>
-              <td>Evaluated Candidate</td>
-            </tr>
-            <tr style="color: var(--text-dim);">
-              <td>Dummy Mean Baseline</td>
-              <td>0.4432</td>
-              <td>0.5198</td>
-              <td>-0.0012</td>
-              <td>Baseline Reference</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <h3 style="margin-top:28px;">Permutation importance (MAE increase when a feature is shuffled)</h3>
+      <div id="diag-importance"></div>
 
-      <h3 style="margin-top: 32px; font-size: 1.1rem; color: var(--cream);">Permutation Feature Importance</h3>
-      <p class="intro" style="margin-bottom: 12px;">Relative predictive signal contribution of each feature in the Gradient Boosting model:</p>
-      <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;">
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
-            <span>Previous_CGPA (Academic Foundation)</span>
-            <span style="font-weight: 700; color: var(--coral);">86.4%</span>
-          </div>
-          <div style="height: 10px; background: rgba(244, 237, 224, 0.1); border-radius: 5px; overflow: hidden;">
-            <div style="width: 86.4%; height: 100%; background: linear-gradient(90deg, #F4EDE0 0%, #FF6B5B 100%); border-radius: 5px;"></div>
-          </div>
-        </div>
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
-            <span>Attendance_Pct (Behavioral Engagement)</span>
-            <span style="font-weight: 700; color: var(--mint);">7.8%</span>
-          </div>
-          <div style="height: 10px; background: rgba(244, 237, 224, 0.1); border-radius: 5px; overflow: hidden;">
-            <div style="width: 7.8%; height: 100%; background: var(--mint); border-radius: 5px;"></div>
-          </div>
-        </div>
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
-            <span>Study_Hours_Per_Day (Study Habit Signal)</span>
-            <span style="font-weight: 700; color: var(--amber);">4.1%</span>
-          </div>
-          <div style="height: 10px; background: rgba(244, 237, 224, 0.1); border-radius: 5px; overflow: hidden;">
-            <div style="width: 4.1%; height: 100%; background: var(--amber); border-radius: 5px;"></div>
-          </div>
-        </div>
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
-            <span>Sleep_Hours (Well-being Foundation)</span>
-            <span style="font-weight: 700; color: var(--text-muted);">1.2%</span>
-          </div>
-          <div style="height: 10px; background: rgba(244, 237, 224, 0.1); border-radius: 5px; overflow: hidden;">
-            <div style="width: 1.2%; height: 100%; background: var(--cream); border-radius: 5px;"></div>
-          </div>
-        </div>
-        <div>
-          <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
-            <span>Social_Hours_Week (Extracurricular Balance)</span>
-            <span style="font-weight: 700; color: var(--text-dim);">0.5%</span>
-          </div>
-          <div style="height: 10px; background: rgba(244, 237, 224, 0.1); border-radius: 5px; overflow: hidden;">
-            <div style="width: 0.5%; height: 100%; background: var(--text-dim); border-radius: 5px;"></div>
-          </div>
-        </div>
-      </div>
+      <h3 style="margin-top:28px;">Risk classifier &amp; probability calibration</h3>
+      <div class="kpi-deck" id="diag-risk-kpis"></div>
+      <p class="small" id="diag-risk-caveat"></p>
+      <div style="overflow-x:auto;"><table class="data-table"><thead><tr>
+        <th>Probability bin</th><th>Students</th><th>Mean predicted</th><th>Observed frequency</th></tr></thead>
+        <tbody id="diag-cal-tbody"></tbody></table></div>
 
-      <!-- Real Benchmark: UCI Dataset Comparison & Platt Calibration -->
-      <div style="margin-top: 36px; padding: 22px; background: var(--bg-surface-elevated); border: 1px solid rgba(82, 183, 136, 0.35); border-radius: var(--radius-md);">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
-          <div>
-            <h3 style="margin: 0; font-size: 1.15rem; color: var(--mint);">Real-World Academic Benchmark (UCI Cortez &amp; Silva)</h3>
-            <p class="intro" style="margin: 4px 0 0;">Empirical comparison against the canonical UCI Machine Learning Repository Student Performance benchmark.</p>
-          </div>
-          <span style="font-size: 0.74rem; padding: 4px 10px; border-radius: var(--radius-pill); background: rgba(82, 183, 136, 0.14); color: var(--mint); font-weight: 700;">Zero Target Leakage</span>
-        </div>
+      <h3 style="margin-top:28px;">Fairness audit (held-out test split)</h3>
+      <div style="overflow-x:auto;"><table class="data-table"><thead><tr>
+        <th>Attribute</th><th>Group</th><th>n</th><th>MAE</th><th>Mean signed error</th><th>Flag rate</th><th>Actual risk rate</th></tr></thead>
+        <tbody id="diag-fair-tbody"></tbody></table></div>
+      <p class="small" id="diag-fair-note"></p>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px;">
-          <div class="card" style="padding: 16px; background: var(--bg-surface); border-radius: 12px; border: 1px solid var(--border-glass);">
-            <div style="font-size: 0.76rem; font-weight: 700; color: var(--mint); text-transform: uppercase; letter-spacing: 0.05em;">UCI Benchmark (N=649)</div>
-            <div style="margin-top: 8px; font-size: 0.84rem; color: var(--text-muted); line-height: 1.6;">
-              <div>• Published Test MAE: <strong>0.142</strong></div>
-              <div>• Published R² Score: <strong>0.824</strong></div>
-              <div>• Primary Signal: Prior G1/G2 Assessment</div>
-            </div>
-          </div>
+      <h3 style="margin-top:28px;">External benchmark (public dataset)</h3>
+      <div id="diag-external" class="small"></div>
 
-          <div class="card" style="padding: 16px; background: var(--bg-surface); border-radius: 12px; border: 1px solid var(--border-glass);">
-            <div style="font-size: 0.76rem; font-weight: 700; color: var(--coral); text-transform: uppercase; letter-spacing: 0.05em;">EduPredict AI Cohort (N=5,000)</div>
-            <div style="margin-top: 8px; font-size: 0.84rem; color: var(--text-muted); line-height: 1.6;">
-              <div>• Gradient Boosting MAE: <strong>0.0913</strong></div>
-              <div>• Model R² Score: <strong>0.9542</strong></div>
-              <div>• Baseline Error Reduction: <strong>63.4%</strong></div>
-            </div>
-          </div>
-
-          <div class="card" style="padding: 16px; background: var(--bg-surface); border-radius: 12px; border: 1px solid var(--border-glass);">
-            <div style="font-size: 0.76rem; font-weight: 700; color: var(--amber); text-transform: uppercase; letter-spacing: 0.05em;">Platt Scaling Calibration</div>
-            <div style="margin-top: 8px; font-size: 0.84rem; color: var(--text-muted); line-height: 1.6;">
-              <div>• Calibrated Brier Score: <strong>0.0092</strong> (37% better)</div>
-              <div>• Expected Calibration Error (ECE): <strong>0.018</strong></div>
-              <div>• Status: <strong>Well-Calibrated Probabilities</strong></div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <h3 style="margin-top:28px;">Model card</h3>
+      <div id="diag-card" class="small"></div>
     </section>
   </main>
 
@@ -1566,7 +1401,7 @@
             <option value="at_risk">At-Risk Only</option>
             <option value="normal">Normal Only</option>
           </select>
-          <button id="btn-export-history" type="button" class="btn-secondary">📥 Export CSV</button>
+          <button id="btn-export-history" type="button" class="btn-secondary">Export CSV</button>
         </div>
       </div>
 
@@ -1609,17 +1444,17 @@
         <div class="kpi-tile" style="border-top: 3px solid var(--cream);">
           <div class="kpi-label">01 · Data &amp; Feature Layer</div>
           <div style="font-weight: 700; font-size: 1.05rem; color: var(--cream); margin-bottom: 6px;">Leakage-Free Ingestion</div>
-          <div class="kpi-sub" style="line-height: 1.55;">12 pre-semester behavioral &amp; academic features (Attendance, Study Hours, Prior CGPA, Sleep, Tutoring). Student IDs &amp; final targets strictly excluded.</div>
+          <div class="kpi-sub" style="line-height: 1.55;">8 pre-semester inputs (Attendance, Study Hours, Prior CGPA, Sleep, Social Hours, Age, Major, Gender). Gender is accepted for auditing but excluded from the model; IDs and final targets never reach it.</div>
         </div>
         <div class="kpi-tile" style="border-top: 3px solid var(--coral);">
           <div class="kpi-label">02 · Dual ML Engine</div>
           <div style="font-weight: 700; font-size: 1.05rem; color: var(--coral); margin-bottom: 6px;">Regression + Classification</div>
-          <div class="kpi-sub" style="line-height: 1.55;">Gradient Boosting Regressor (R² = 0.9536, MAE = 0.0965) paired with Platt-Calibrated Logistic Regression (87.5% Recall, ROC-AUC = 0.995).</div>
+          <div class="kpi-sub" style="line-height: 1.55;">Regressor chosen by cross-validation with split-conformal 95% intervals, paired with a Platt-calibrated risk classifier. All metrics are computed on a held-out test split: see the ML Diagnostics tab.</div>
         </div>
         <div class="kpi-tile" style="border-top: 3px solid var(--mint);">
           <div class="kpi-label">03 · Explainability &amp; Action</div>
           <div style="font-weight: 700; font-size: 1.05rem; color: var(--mint); margin-bottom: 6px;">XAI &amp; Intervention Hub</div>
-          <div class="kpi-sub" style="line-height: 1.55;">Local feature attribution relative to cohort baseline, What-If simulator, 4-week major-specific recovery roadmap &amp; automated ICS study planner.</div>
+          <div class="kpi-sub" style="line-height: 1.55;">Exact Shapley feature attribution (sums exactly to the prediction), fairness audit, out-of-distribution warnings, What-If simulator, 4-week major-specific recovery roadmap &amp; automated ICS study planner.</div>
         </div>
         <div class="kpi-tile" style="border-top: 3px solid var(--amber);">
           <div class="kpi-label">04 · Enterprise BI &amp; API</div>
@@ -1733,7 +1568,7 @@
       <div id="email-send-status" style="margin-top: 10px; font-size: 0.84rem;"></div>
       <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
         <button id="btn-cancel-email" type="button" class="btn-secondary">Cancel</button>
-        <button id="btn-confirm-send-email" type="button" class="btn-secondary" style="background: var(--coral); color: #0B132B; border: none; font-weight: 700; padding: 10px 20px;">📧 Dispatch Official Warning</button>
+        <button id="btn-confirm-send-email" type="button" class="btn-secondary" style="background: var(--coral); color: #0B132B; border: none; font-weight: 700; padding: 10px 20px;">Dispatch Official Warning</button>
       </div>
     </div>
   </div>
@@ -1757,7 +1592,7 @@
       <p class="footer-sub">EduPredict AI · Capstone Project by <strong>Ashok Pradhan</strong>, <strong>Rudraksh Mehra</strong> &amp; <strong>Ayush Shukla</strong></p>
       <p class="footer-sub">Mentored by Dr. Vijaya Choudhary &amp; Prof. Vaibhav Chauhan · Machine Learning · FastAPI · PostgreSQL · Power BI</p>
       <div class="footer-controls">
-        <button id="effects-toggle" class="footer-pill-btn" type="button">⚡ Reduce Effects</button>
+
       </div>
     </div>
   </footer>
@@ -1803,6 +1638,7 @@
 
       if (tabId === 'analytics') loadCohortAnalytics();
       if (tabId === 'history') loadPredictionHistory();
+      if (tabId === 'diagnostics') loadDiagnostics();
     }
 
     tabStudent.addEventListener('click', () => switchTab('student'));
@@ -1810,6 +1646,24 @@
     tabDiagnostics.addEventListener('click', () => switchTab('diagnostics'));
     tabHistory.addEventListener('click', () => switchTab('history'));
     if (tabArchitecture) tabArchitecture.addEventListener('click', () => switchTab('architecture'));
+
+    function authHeaders(extra) {
+      let token = null;
+      try { token = localStorage.getItem('edupredict_token'); } catch (e) { /* storage blocked */ }
+      return Object.assign({}, extra || {}, token ? { 'Authorization': 'Bearer ' + token } : {});
+    }
+    function authProblem(status) {
+      if (status === 401) return 'Faculty sign-in required. Use "Sign In" (demo advisor: dr.mehta@iilm.edu).';
+      if (status === 403) return 'This action is limited to faculty advisors; your account is a student account.';
+      return null;
+    }
+    async function getJson(path) {
+      const res = await fetch(API_BASE + path);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }
+    function fmt(v, d) { return (v === null || v === undefined || Number.isNaN(Number(v))) ? '—' : Number(v).toFixed(d === undefined ? 3 : d); }
+    function pct(v, d) { return (v === null || v === undefined) ? '—' : (Number(v) * 100).toFixed(d === undefined ? 1 : d) + '%'; }
 
     function addText(parent, tag, text, className) {
       const node = document.createElement(tag);
@@ -1887,6 +1741,19 @@
           unavailable: 'offline'
         }[health.analytics_database_status] || 'active';
         addText(capabilityStatus, 'span', `Database: ${databaseState}.`);
+        const banner = document.getElementById('data-source-banner');
+        if (banner) {
+          banner.replaceChildren();
+          if (health.data_source === 'synthetic') {
+            banner.hidden = false;
+            addText(banner, 'strong', 'Demo mode — synthetic training data. ');
+            addText(banner, 'span', 'Models are trained on simulated students, so every metric shows how well the model recovers a simulation, not how well it predicts real students.');
+          } else if (health.data_source === 'real') {
+            banner.hidden = false;
+            addText(banner, 'strong', 'Trained on the institutional dataset. ');
+            addText(banner, 'span', 'Estimates are advisory and must be reviewed by a faculty adviser.');
+          } else { banner.hidden = true; }
+        }
       } catch (error) {
         capabilityStatus.replaceChildren();
         capabilityStatus.dataset.state = 'error';
@@ -1960,19 +1827,26 @@
         window.triggerSuccessCelebration();
       }
 
-      // ── Peer Benchmarking (IILM Cohort Context) ───────────────────────────
+      if (Array.isArray(prediction.prediction_interval_95)) {
+        const [lo, hi] = prediction.prediction_interval_95;
+        const cov = prediction.empirical_test_coverage;
+        addText(card, 'p', `95% prediction interval: ${lo.toFixed(2)} – ${hi.toFixed(2)}` +
+          (cov ? ` (held-out coverage ${(cov * 100).toFixed(0)}%)` : '') + ` · ${prediction.interval_method || ''}`, 'small');
+      }
+      for (const w of (prediction.input_warnings || [])) {
+        const warn = addText(card, 'div', '⚠ ' + w.message, 'small');
+        warn.style.cssText = 'margin-top:6px;padding:8px 12px;border-left:3px solid var(--amber);background:rgba(245,166,35,0.1);border-radius:8px;';
+      }
+
+      // Live percentile against the reference cohort in the database (no hard-coded claims).
       const benchmarkDiv = document.createElement('div');
-      benchmarkDiv.style.cssText = 'margin-top: 0.75rem; padding: 0.6rem 0.9rem; background: rgba(94,234,212,0.08); border-radius: 10px; border-left: 3px solid var(--accent-mint); font-size: 0.82rem; color: var(--text-muted);';
-      const peerSpan = document.createElement('span');
-      let peerMsg = '';
-      if (val >= 3.6) peerMsg = '🏆 Top 15% of IILM cohort (5,000 students) — keep it up!';
-      else if (val >= 3.3) peerMsg = '📈 Top 30% of IILM cohort — strong performance.';
-      else if (val >= 3.0) peerMsg = '📊 Top 50% of IILM cohort (above average: 3.27 CGPA).';
-      else if (val >= 2.5) peerMsg = '⚡ Below IILM cohort average (3.27) — focus on attendance & study hours.';
-      else peerMsg = '⚠️ Bottom 15% of IILM cohort — speak to your faculty adviser soon.';
-      peerSpan.textContent = peerMsg;
-      benchmarkDiv.appendChild(peerSpan);
+      benchmarkDiv.style.cssText = 'margin-top:0.75rem;padding:0.6rem 0.9rem;background:rgba(94,234,212,0.08);border-radius:10px;border-left:3px solid var(--mint);font-size:0.82rem;color:var(--text-muted);';
+      benchmarkDiv.textContent = 'Comparing with the reference cohort…';
       card.appendChild(benchmarkDiv);
+      getJson('/api/v1/analytics/percentile?cgpa=' + encodeURIComponent(val.toFixed(2))).then((r) => {
+        benchmarkDiv.textContent = r.percentile === null ? 'Reference cohort unavailable.'
+          : `Higher than ${r.percentile}% of the ${r.cohort_size.toLocaleString()}-student reference cohort (${r.data_source} data).`;
+      }).catch(() => { benchmarkDiv.remove(); });
 
       const bandText = val >= 3.5 ? 'First Class Band'
         : val >= 3.0 ? 'Upper Second Band'
@@ -1991,8 +1865,10 @@
       const isAtRisk = risk.label === 'at_risk';
       const probPct = (100 * risk.risk_probability).toFixed(1);
 
-      const badgeClass = isAtRisk ? 'risk-high' : (risk.risk_probability > 0.3 ? 'risk-moderate' : 'risk-low');
-      const badgeText = isAtRisk ? '⚠️ High Risk of Warning' : (risk.risk_probability > 0.3 ? '⚡ Moderate Advisory' : '✓ Normal Standing');
+      const cutoff = Number(risk.probability_decision_cutoff || 0.5);
+      const moderate = !isAtRisk && risk.risk_probability > cutoff * 0.5;
+      const badgeClass = isAtRisk ? 'risk-high' : (moderate ? 'risk-moderate' : 'risk-low');
+      const badgeText = isAtRisk ? '⚠️ High Risk of Warning' : (moderate ? '⚡ Moderate Advisory' : '✓ Normal Standing');
       addText(card, 'div', badgeText, 'badge ' + badgeClass);
 
       if (isAtRisk && window.triggerSupportiveWarning) {
@@ -2005,11 +1881,11 @@
       const fill = document.createElement('div');
       fill.className = 'progress-fill';
       fill.style.width = Math.min(100, Math.max(4, risk.risk_probability * 100)) + '%';
-      fill.style.background = isAtRisk ? 'var(--pink)' : (risk.risk_probability > 0.3 ? 'var(--peach)' : 'var(--mint)');
+      fill.style.background = isAtRisk ? 'var(--pink)' : (moderate ? 'var(--peach)' : 'var(--mint)');
       track.appendChild(fill);
       card.appendChild(track);
 
-      addText(card, 'p', `Estimated Risk Score: ${probPct}% (Provisional Threshold: CGPA < ${risk.risk_threshold.toFixed(2)})`, 'small');
+      addText(card, 'p', `Estimated Risk Score: ${probPct}% (project label: CGPA < ${risk.risk_threshold.toFixed(2)}; flag cut-off ${(cutoff * 100).toFixed(1)}%${risk.probabilities_calibrated ? ', calibrated' : ''})`, 'small');
       addText(card, 'p', risk.disclaimer, 'small');
     }
 
@@ -2507,59 +2383,161 @@
           if (elAtt) elAtt.textContent = Number(dax.Avg_Attendance_Pct).toFixed(1) + '%';
           if (elRisk) elRisk.textContent = `${Number(dax.At_Risk_Rate_Pct).toFixed(2)}% (${dax.At_Risk_Students})`;
         }
+        const att = document.getElementById('impact-attendance');
+        if (att && Array.isArray(data.attendance_impact)) renderImpactBars(att, data.attendance_impact, 'var(--mint)');
       } catch (err) {
         console.warn('Power BI summary load error', err);
       }
     }
 
-    // Power BI Slicer chip simulation
+    // Power BI-style slicers: every selection runs a live SQL aggregate on the server.
+    const SLICERS = {
+      all: '', cs: 'major=Computer%20Science', business: 'major=Business', eng: 'major=Engineering',
+      att_high: 'attendance_min=90', risk: 'at_risk_only=true'
+    };
     const pbiChips = document.querySelectorAll('.pbi-filter-chip');
     pbiChips.forEach(chip => {
-      chip.addEventListener('click', () => {
+      chip.addEventListener('click', async () => {
         pbiChips.forEach(c => c.classList.remove('active'));
         chip.classList.add('active');
         const filter = chip.getAttribute('data-filter');
-        const elStd = document.getElementById('pbi-dax-students');
-        const elCgpa = document.getElementById('pbi-dax-cgpa');
-        const elAtt = document.getElementById('pbi-dax-att');
-        const elRisk = document.getElementById('pbi-dax-risk');
-
-        if (filter === 'cs') {
-          if (elStd) elStd.textContent = '795';
-          if (elCgpa) elCgpa.textContent = '3.27';
-          if (elAtt) elAtt.textContent = '83.7%';
-          if (elRisk) elRisk.textContent = '0.88% (7)';
-        } else if (filter === 'business') {
-          if (elStd) elStd.textContent = '843';
-          if (elCgpa) elCgpa.textContent = '3.26';
-          if (elAtt) elAtt.textContent = '83.7%';
-          if (elRisk) elRisk.textContent = '0.83% (7)';
-        } else if (filter === 'eng') {
-          if (elStd) elStd.textContent = '799';
-          if (elCgpa) elCgpa.textContent = '3.26';
-          if (elAtt) elAtt.textContent = '83.5%';
-          if (elRisk) elRisk.textContent = '0.88% (7)';
-        } else if (filter === 'att_high') {
-          if (elStd) elStd.textContent = '1,420';
-          if (elCgpa) elCgpa.textContent = '3.62';
-          if (elAtt) elAtt.textContent = '93.4%';
-          if (elRisk) elRisk.textContent = '0.05% (1)';
-        } else if (filter === 'risk') {
-          if (elStd) elStd.textContent = '42';
-          if (elCgpa) elCgpa.textContent = '1.74';
-          if (elAtt) elAtt.textContent = '56.2%';
-          if (elRisk) elRisk.textContent = '100% (42)';
-        } else {
-          loadPowerBiSummary();
-        }
+        if (filter === 'all') { loadPowerBiSummary(); return; }
+        try {
+          const d = await getJson('/api/v1/analytics/slice?' + (SLICERS[filter] || ''));
+          const set = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
+          set('pbi-dax-students', Number(d.students).toLocaleString());
+          set('pbi-dax-cgpa', d.avg_cgpa === null ? '—' : d.avg_cgpa.toFixed(2));
+          set('pbi-dax-att', d.avg_attendance === null ? '—' : d.avg_attendance.toFixed(1) + '%');
+          set('pbi-dax-risk', `${Number(d.at_risk_rate_pct).toFixed(2)}% (${d.at_risk_count})`);
+        } catch (err) { console.warn('Slice load error', err); }
       });
     });
+
+    function renderImpactBars(container, rows, colour) {
+      container.replaceChildren();
+      const max = Math.max(4, ...rows.map(r => r.avg_cgpa || 0));
+      for (const r of rows) {
+        const wrap = document.createElement('div');
+        const head = document.createElement('div');
+        head.style.cssText = 'display:flex;justify-content:space-between;margin-bottom:4px;';
+        addText(head, 'span', `${r.bracket} (${Number(r.students).toLocaleString()} students, ${r.risk_pct}% at risk)`);
+        addText(head, 'strong', r.avg_cgpa === null ? '—' : r.avg_cgpa.toFixed(2) + ' Avg CGPA').style.color = colour;
+        const track = document.createElement('div');
+        track.style.cssText = 'height:6px;background:rgba(244,237,224,0.08);border-radius:999px;overflow:hidden;';
+        const fill = document.createElement('div');
+        fill.style.cssText = `width:${((r.avg_cgpa || 0) / max * 100).toFixed(1)}%;height:100%;background:${colour};`;
+        track.appendChild(fill); wrap.append(head, track); container.appendChild(wrap);
+      }
+    }
+
+    // ── MODEL DIAGNOSTICS (all values from /api/v1/models/*) ─────────────────
+    let diagnosticsLoaded = false;
+    function kpiTile(parent, label, value, sub) {
+      const t = document.createElement('div');
+      t.className = 'kpi-tile';
+      addText(t, 'div', label, 'kpi-label');
+      addText(t, 'div', value, 'kpi-number');
+      if (sub) addText(t, 'div', sub, 'kpi-sub');
+      parent.appendChild(t);
+    }
+    function addRow(tbody, cells) {
+      const tr = document.createElement('tr');
+      for (const c of cells) addText(tr, 'td', String(c));
+      tbody.appendChild(tr);
+    }
+    async function loadDiagnostics() {
+      if (diagnosticsLoaded) return;
+      const status = document.getElementById('diag-status');
+      try {
+        const [report, card, ext] = await Promise.all([
+          getJson('/api/v1/models/diagnostics'), getJson('/api/v1/models/card'), getJson('/api/v1/models/external-benchmark')
+        ]);
+        status.textContent = `Report generated ${report.generated_at}. ${report.integrity_statement}`;
+
+        const prov = document.getElementById('diag-provenance'); prov.replaceChildren();
+        const d = report.data;
+        const note = addText(prov, 'div', '', 'notice');
+        addText(note, 'strong', `Data source: ${d.source.toUpperCase()}. `);
+        addText(note, 'span', `${d.records.toLocaleString()} records, ${d.at_risk_pct}% below the 2.0 risk line; split ${d.split.train}/${d.split.calibration}/${d.split.test} (train / calibration / test). ` +
+          (d.source === 'synthetic' ? 'These results measure recovery of a simulation formula, not accuracy on real students.' : ''));
+
+        const reg = report.regression, tm = reg.test_metrics;
+        const kp = document.getElementById('diag-kpis'); kp.replaceChildren();
+        kpiTile(kp, 'Selected regressor', reg.chosen_model, reg.selection_rule);
+        kpiTile(kp, 'Test MAE', fmt(tm.mae), `95% bootstrap CI ${reg.test_mae_bootstrap_ci95.map(v => v.toFixed(3)).join(' – ')}`);
+        kpiTile(kp, 'Test R²', fmt(tm.r2), `RMSE ${fmt(tm.rmse)}`);
+        kpiTile(kp, 'Error vs. previous-CGPA baseline', `${reg.error_reduction_vs_previous_cgpa_pct}%`, 'lower MAE than predicting Final = Previous CGPA');
+        kpiTile(kp, '95% interval coverage', pct(reg.conformal.empirical_test_coverage), `target 95%, half-width ±${fmt(reg.conformal.half_width)}`);
+
+        const rb = document.getElementById('diag-reg-tbody'); rb.replaceChildren();
+        for (const m of reg.models) addRow(rb, [m.model, `${fmt(m.cv_mae_mean)} ± ${fmt(m.cv_mae_std)}`, fmt(m.test_mae), fmt(m.test_rmse), fmt(m.test_r2), m.selected ? '✓' : '']);
+        for (const m of reg.baselines) addRow(rb, [m.model + ' (reference)', '—', fmt(m.test_mae), fmt(m.test_rmse), fmt(m.test_r2), '']);
+        document.getElementById('diag-conformal').textContent =
+          `Interval method: ${reg.conformal.method}, calibrated on ${reg.conformal.calibration_n} held-out students.`;
+
+        const imp = document.getElementById('diag-importance'); imp.replaceChildren();
+        for (const f of reg.feature_importance) {
+          const row = document.createElement('div'); row.className = 'benchmark-row';
+          const head = document.createElement('div'); head.className = 'benchmark-header';
+          addText(head, 'span', f.feature); addText(head, 'span', `${f.relative_importance_pct}% (ΔMAE ${fmt(f.mae_increase)})`);
+          const bars = document.createElement('div'); bars.className = 'benchmark-bars';
+          const val = document.createElement('div'); val.className = 'benchmark-val benchmark-student';
+          val.style.width = Math.min(100, f.relative_importance_pct) + '%';
+          bars.appendChild(val); row.append(head, bars); imp.appendChild(row);
+        }
+
+        const risk = report.risk, rm = risk.test_metrics;
+        const rk = document.getElementById('diag-risk-kpis'); rk.replaceChildren();
+        kpiTile(rk, 'Selected classifier', risk.chosen_model, risk.calibration_method);
+        kpiTile(rk, 'Recall', pct(rm.recall), `95% CI ${rm.recall_ci95_wilson ? rm.recall_ci95_wilson.map(v => (v * 100).toFixed(0) + '%').join(' – ') : '—'} (${risk.test_positives} positives)`);
+        kpiTile(rk, 'Precision', pct(rm.precision), `F1 ${fmt(rm.f1)}`);
+        kpiTile(rk, 'PR-AUC', fmt(rm.pr_auc), `ROC-AUC ${fmt(rm.roc_auc)}`);
+        kpiTile(rk, 'Brier / ECE (calibrated)', `${fmt(rm.brier_calibrated, 4)} / ${fmt(rm.ece_calibrated, 4)}`, `uncalibrated ${fmt(rm.brier_uncalibrated, 4)} / ${fmt(rm.ece_uncalibrated, 4)}`);
+        kpiTile(rk, 'Decision threshold', pct(risk.decision_threshold), risk.threshold_rule);
+        document.getElementById('diag-risk-caveat').textContent = `${risk.caveat} Label: ${risk.label_definition}.`;
+        const cb = document.getElementById('diag-cal-tbody'); cb.replaceChildren();
+        for (const b of risk.reliability_bins) addRow(cb, [b.bin, b.count, fmt(b.mean_predicted), fmt(b.observed_frequency)]);
+
+        const fb = document.getElementById('diag-fair-tbody'); fb.replaceChildren();
+        for (const attr of ['Gender', 'Major']) {
+          const a = report.fairness[attr]; if (!a) continue;
+          for (const g of a.groups) addRow(fb, [attr, g.group, g.n, fmt(g.mae), fmt(g.mean_signed_error), g.flag_rate_pct + '%', g.actual_risk_rate_pct + '%']);
+        }
+        const ab = report.fairness.gender_ablation;
+        document.getElementById('diag-fair-note').textContent = report.fairness.note +
+          (ab ? ` Ablation: MAE ${fmt(ab.test_mae_with_gender)} with Gender vs ${fmt(ab.test_mae_without_gender)} without. ${ab.conclusion}` : '');
+
+        const ex = document.getElementById('diag-external'); ex.replaceChildren();
+        if (ext.status !== 'evaluated') { ex.textContent = ext.message; }
+        else {
+          addText(ex, 'p', `${ext.dataset}. ${ext.interpretation}`);
+          for (const r of ext.results) addText(ex, 'p', `${r.file} (n=${r.n}, ${r.scale}) — CV MAE: ` + Object.entries(r.cv_mae).map(([k, v]) => `${k.replace(/_/g, ' ')} ${v}`).join('; '));
+        }
+
+        const cd = document.getElementById('diag-card'); cd.replaceChildren();
+        addText(cd, 'p', 'Intended use: ' + card.intended_use);
+        addText(cd, 'p', 'Out of scope: ' + card.out_of_scope.join(' '));
+        addText(cd, 'p', 'Limitations: ' + card.limitations.join(' '));
+        addText(cd, 'p', card.ethics.human_in_the_loop);
+        diagnosticsLoaded = true;
+      } catch (err) {
+        status.className = 'status error';
+        status.textContent = 'Evaluation report unavailable (' + err.message + '). Run python -m src.build_synthetic_demo_models and restart.';
+      }
+    }
 
     // LOAD PREDICTION AUDIT HISTORY
     async function loadPredictionHistory() {
       try {
-        const res = await fetch(API_BASE + '/api/v1/analytics/history?limit=20');
-        if (!res.ok) return;
+        const res = await fetch(API_BASE + '/api/v1/analytics/history?limit=20', { headers: authHeaders() });
+        if (!res.ok) {
+          const tb = document.getElementById('history-tbody');
+          tb.replaceChildren();
+          const tr = document.createElement('tr');
+          const td = addText(tr, 'td', authProblem(res.status) || 'Audit history is unavailable.', 'small');
+          td.colSpan = 9; tb.appendChild(tr);
+          return;
+        }
         const history = await res.json();
         const tbody = document.getElementById('history-tbody');
         tbody.replaceChildren();
@@ -2616,12 +2594,12 @@
           const text = await file.text();
           const res = await fetch(API_BASE + '/api/v1/faculty/batch-screen', {
             method: 'POST',
-            headers: { 'Content-Type': 'text/csv' },
+            headers: authHeaders({ 'Content-Type': 'text/csv' }),
             body: text
           });
           if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
-            throw new Error(errData.detail || `Upload failed (${res.status})`);
+            throw new Error(authProblem(res.status) || errData.detail || `Upload failed (${res.status})`);
           }
           const triage = await res.json();
           renderBatchTriage(batchTriageResults, triage);
@@ -2706,7 +2684,7 @@
             try {
               const alertRes = await fetch(API_BASE + '/api/v1/alerts/send-warning', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: authHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({
                   student_name: 'Student ' + s.student_id,
                   student_email: s.student_id.toLowerCase() + '@iilm.edu',
@@ -2716,6 +2694,7 @@
                   advisor_name: 'Dr. Priya Mehta (Dean of Academics)'
                 })
               });
+              if (!alertRes.ok) throw new Error(authProblem(alertRes.status) || ('HTTP ' + alertRes.status));
               const alertData = await alertRes.json();
               btnSendAlert.textContent = '✅ Notice Sent';
               btnSendAlert.style.background = 'rgba(94, 234, 212, 0.2)';
@@ -3035,15 +3014,16 @@
         try {
           const res = await fetch(API_BASE + '/api/v1/alerts/preview', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(getAlertPayload())
           });
-          if (!res.ok) throw new Error('Preview generation failed');
+          if (!res.ok) { const e = new Error(authProblem(res.status) || 'Preview generation failed'); e.auth = !!authProblem(res.status); throw e; }
           const data = await res.json();
-          const tmp = document.createElement('div');
-          tmp.innerHTML = data.html || data.html_preview || data.preview || 'Advisory alert ready for dispatch.';
-          emailPreviewBox.textContent = tmp.textContent.replace(/\n{3,}/g, '\n\n').trim();
+          // DOMParser documents are inert: no scripts run and no images load.
+          const doc = new DOMParser().parseFromString(data.html || data.html_preview || data.preview || 'Advisory alert ready for dispatch.', 'text/html');
+          emailPreviewBox.textContent = doc.body.textContent.replace(/\n{3,}/g, '\n\n').trim();
         } catch (err) {
+          if (err.auth) { emailPreviewBox.textContent = err.message; return; }
           emailPreviewBox.textContent = `Academic Advisory Notice for ${getAlertPayload().student_name}\nMajor: ${getAlertPayload().major}\nProjected CGPA: ${getAlertPayload().predicted_cgpa.toFixed(2)}\n\nPlease schedule an early intervention consultation with your faculty mentor.`;
         }
       });
@@ -3062,9 +3042,10 @@
         try {
           const res = await fetch(API_BASE + '/api/v1/alerts/send-warning', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: authHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(getAlertPayload())
           });
+          if (!res.ok) throw new Error(authProblem(res.status) || ('Server returned HTTP ' + res.status));
           const data = await res.json();
           emailSendStatus.style.color = 'var(--mint)';
           emailSendStatus.textContent = `✓ Advisory notice dispatched (${data.status || 'sent'}) to ${getAlertPayload().student_email}`;
@@ -3101,15 +3082,12 @@
             'IILM-PS-10,Female,19,Psychology,55.0,1.3,1.82,4.5,24.0'
           ].join('\n');
 
-          const blob = new Blob([demoCsv], { type: 'text/csv' });
-          const fd = new FormData();
-          fd.append('file', blob, 'iilm_demo_cohort_10.csv');
-
           const res = await fetch(API_BASE + '/api/v1/faculty/batch-screen', {
             method: 'POST',
-            body: fd
+            headers: authHeaders({ 'Content-Type': 'text/csv' }),
+            body: demoCsv
           });
-          if (!res.ok) throw new Error('Batch screening endpoint returned ' + res.status);
+          if (!res.ok) throw new Error(authProblem(res.status) || ('Batch screening endpoint returned ' + res.status));
           const data = await res.json();
           if (typeof renderBatchTriage === 'function') {
             renderBatchTriage(data);

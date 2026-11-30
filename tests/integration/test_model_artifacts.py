@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
+from src.training import EXCLUDED_FROM_MODEL, IDENTIFIER, RANDOM_STATE, RISK_THRESHOLD, TARGET
 from tests.integration.prerequisites import DATA_PATH, MODEL_PATHS, PROJECT_ROOT, require_local_files
 
 
@@ -30,19 +31,29 @@ class ModelArtifactTests(unittest.TestCase):
         metadata = bundle["metadata"]
         self.assertNotIn("Student_ID", metadata["features"])
         self.assertNotIn("Final_CGPA", metadata["features"])
+        self.assertNotIn("Gender", metadata["model_features"])
         transformer = pipeline.named_steps["preprocessor"]
         transformed = transformer.transform(self.sample)
-        self.assertEqual(transformed.shape, (1, 14))
+        known_cats = metadata["known_categories"]
+        expected_width = sum(
+            len(known_cats[col]) if col in known_cats else 1
+            for col in metadata["model_features"]
+        )
+        self.assertEqual(transformed.shape, (1, expected_width))
         prediction = pipeline.predict(self.sample)
         self.assertEqual(prediction.shape, (1,))
         self.assertTrue(np.isfinite(prediction).all())
 
     def test_regression_scaler_was_fit_on_training_rows_only(self):
-        data = pd.read_csv(DATA_PATH)
-        features = [c for c in data.columns if c not in {"Student_ID", "Final_CGPA"}]
-        numeric = ["Age", "Attendance_Pct", "Study_Hours_Per_Day", "Previous_CGPA", "Sleep_Hours", "Social_Hours_Week"]
+        data = pd.read_csv(DATA_PATH).dropna(subset=[TARGET]).reset_index(drop=True)
+        input_cols = [c for c in data.columns if c not in {TARGET, IDENTIFIER}]
+        model_cols = [c for c in input_cols if c not in EXCLUDED_FROM_MODEL]
+        numeric = [c for c in model_cols if pd.api.types.is_numeric_dtype(data[c])]
+        X, y = data[input_cols], data[TARGET].astype(float).to_numpy()
+        y_risk = (y < RISK_THRESHOLD).astype(int)
+        strat = y_risk if y_risk.sum() >= 3 else None
         X_train, _, _, _ = train_test_split(
-            data[features], data["Final_CGPA"], test_size=0.20, random_state=42
+            X, y, test_size=0.40, random_state=RANDOM_STATE, stratify=strat
         )
         scaler = self.regression_bundle["pipeline"].named_steps["preprocessor"].named_transformers_["numeric"].named_steps["scale"]
         np.testing.assert_allclose(scaler.mean_, X_train[numeric].mean().to_numpy())

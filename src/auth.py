@@ -14,9 +14,11 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import time
+from collections import defaultdict, deque
 from typing import Any
 
 from fastapi import HTTPException, Security
@@ -25,9 +27,30 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from src import db
 
 
-AUTH_SECRET_KEY = os.environ.get("EDUPREDICT_AUTH_SECRET", "edupredict-capstone-jwt-secret-key-2026")
+LOGGER = logging.getLogger("edupredict.auth")
+
+
+def _load_secret() -> str:
+    """Signing key from the environment; a random per-process key otherwise.
+
+    There is deliberately no hard-coded fallback: a published default secret lets
+    anyone forge advisor tokens. A random key only invalidates sessions on restart.
+    """
+    secret = os.environ.get("EDUPREDICT_AUTH_SECRET", "").strip()
+    if len(secret) >= 32:
+        return secret
+    if secret:
+        LOGGER.warning("EDUPREDICT_AUTH_SECRET is shorter than 32 characters; using a random key instead.")
+    else:
+        LOGGER.warning("EDUPREDICT_AUTH_SECRET is not set; using a random per-process signing key "
+                       "(sessions reset on restart). Set a 32+ character secret in production.")
+    return secrets.token_urlsafe(48)
+
+
+AUTH_SECRET_KEY = _load_secret()
 JWT_ALGORITHM = "HS256"
-JWT_EXPIRATION_SECONDS = 86400 * 7  # 7 days
+JWT_EXPIRATION_SECONDS = 3600 * 8  # 8 hours
+MIN_PASSWORD_LENGTH = 8
 
 # ── Institutional Email Policy ────────────────────────────────────────────────
 ALLOWED_EMAIL_DOMAIN = os.environ.get("IILM_EMAIL_DOMAIN", "iilm.edu")
@@ -50,32 +73,78 @@ def validate_iilm_email(email: str) -> None:
         )
 
 
-def hash_password(password: str, salt: str | None = None) -> str:
-    """Hash password using PBKDF2-HMAC-SHA256 with 100,000 iterations."""
-    if not salt:
-        salt = secrets.token_hex(16)
-    pw_hash = hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt.encode("utf-8"),
-        100_000,
-    ).hex()
-    return f"{salt}${pw_hash}"
+PBKDF2_ITERATIONS = 600_000  # OWASP 2023 guidance for PBKDF2-HMAC-SHA256
+_LEGACY_ITERATIONS = 100_000
+
+
+def hash_password(password: str, salt: str | None = None, iterations: int = PBKDF2_ITERATIONS) -> str:
+    """PBKDF2-HMAC-SHA256 hash, stored as ``pbkdf2$<iterations>$<salt>$<hash>``."""
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations).hex()
+    return f"pbkdf2${iterations}${salt}${digest}"
 
 
 def verify_password(plain_password: str, stored_hash: str) -> bool:
-    """Verify plain password against stored salt$hash string."""
+    """Verify against the current format or the legacy ``salt$hash`` (100k iterations) format."""
     try:
-        salt, expected_hash = stored_hash.split("$", 1)
-        actual_hash = hashlib.pbkdf2_hmac(
-            "sha256",
-            plain_password.encode("utf-8"),
-            salt.encode("utf-8"),
-            100_000,
-        ).hex()
-        return hmac.compare_digest(actual_hash, expected_hash)
+        if stored_hash.startswith("pbkdf2$"):
+            _, iterations, salt, expected = stored_hash.split("$", 3)
+            rounds = int(iterations)
+        else:
+            salt, expected = stored_hash.split("$", 1)
+            rounds = _LEGACY_ITERATIONS
+        actual = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt.encode("utf-8"), rounds).hex()
+        return hmac.compare_digest(actual, expected)
     except Exception:
         return False
+
+
+def needs_rehash(stored_hash: str) -> bool:
+    return not stored_hash.startswith(f"pbkdf2${PBKDF2_ITERATIONS}$")
+
+
+def validate_password_strength(password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise HTTPException(status_code=400, detail=f"Password must be at least {MIN_PASSWORD_LENGTH} characters long.")
+    if password.lower() in {"password", "12345678", "iilm1234", "student123", "advisor123"}:
+        raise HTTPException(status_code=400, detail="Password is too common; choose a different one.")
+
+
+# ── Login throttling (in-memory, per process) ────────────────────────────────
+class LoginThrottle:
+    """Block repeated failed logins: ``limit`` failures per ``window`` seconds per key."""
+
+    def __init__(self, limit: int = 5, window: int = 300) -> None:
+        self.limit, self.window = limit, window
+        self._failures: dict[str, deque[float]] = defaultdict(deque)
+
+    def _prune(self, key: str, now: float) -> deque[float]:
+        q = self._failures[key]
+        while q and now - q[0] > self.window:
+            q.popleft()
+        return q
+
+    def check(self, key: str) -> None:
+        q = self._prune(key, time.monotonic())
+        if len(q) >= self.limit:
+            retry = int(self.window - (time.monotonic() - q[0])) + 1
+            raise HTTPException(status_code=429, detail=f"Too many failed sign-in attempts. Try again in {retry}s.",
+                                headers={"Retry-After": str(retry)})
+
+    def record_failure(self, key: str) -> None:
+        self._prune(key, time.monotonic()).append(time.monotonic())
+
+    def reset(self, key: str) -> None:
+        self._failures.pop(key, None)
+
+
+login_throttle = LoginThrottle()
+
+
+def advisor_allowlist() -> set[str]:
+    """Emails granted the advisor role, from EDUPREDICT_ADVISOR_EMAILS (comma separated)."""
+    raw = os.environ.get("EDUPREDICT_ADVISOR_EMAILS", "")
+    return {e.strip().lower() for e in raw.split(",") if e.strip()}
 
 
 def _base64url_encode(data: bytes) -> str:
@@ -126,7 +195,10 @@ def decode_access_token(token: str) -> dict[str, Any]:
         hashlib.sha256,
     ).digest()
 
-    actual_sig = _base64url_decode(parts[2])
+    try:
+        actual_sig = _base64url_decode(parts[2])
+    except Exception:
+        raise HTTPException(status_code=401, detail="Malformed authorization token.")
     if not hmac.compare_digest(expected_sig, actual_sig):
         raise HTTPException(status_code=401, detail="Invalid token signature.")
 

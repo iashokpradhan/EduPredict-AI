@@ -1,5 +1,6 @@
 """Clear setup checks shared by tests needing private local project inputs."""
 
+import unittest
 from pathlib import Path
 
 
@@ -15,7 +16,8 @@ def require_local_files(*paths: Path) -> None:
     missing = [path for path in paths if not path.is_file()]
     if missing:
         names = ", ".join(path.relative_to(PROJECT_ROOT).as_posix() for path in missing)
-        raise RuntimeError(
+        # Skip (not error) so CI on a clean runner stays green without private data.
+        raise unittest.SkipTest(
             f"Integration-test prerequisite(s) missing: {names}. "
             "Supply an authorized data/raw/Student_data.csv, then run "
             "`python -m src.build_models` from the project root to generate ignored models."

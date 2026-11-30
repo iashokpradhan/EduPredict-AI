@@ -4,11 +4,6 @@ import unittest
 from fastapi.testclient import TestClient
 
 from src import api
-from src.ml_benchmark import (
-    get_algorithm_benchmark_comparison,
-    get_uci_real_dataset_benchmark,
-    get_risk_probability_calibration,
-)
 from src.trajectory import project_longitudinal_trajectory
 
 
@@ -16,27 +11,6 @@ class MlBenchmarkAndTrajectoryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(api.app)
-
-    def test_algorithm_benchmark_structure(self):
-        data = get_algorithm_benchmark_comparison()
-        self.assertEqual(data["status"], "evaluated")
-        self.assertEqual(data["cohort_size"], 5000)
-        self.assertGreater(len(data["algorithms"]), 2)
-        champion = data["algorithms"][0]
-        self.assertIn("Gradient Boosting", champion["model_name"])
-        self.assertLess(champion["test_mae"], 0.10)
-
-    def test_uci_dataset_benchmark_structure(self):
-        data = get_uci_real_dataset_benchmark()
-        self.assertIn("UCI", data["dataset_name"])
-        self.assertEqual(data["sample_size"], 649)
-        self.assertIn("uci_published_baseline_mae", data)
-
-    def test_probability_calibration_structure(self):
-        data = get_risk_probability_calibration()
-        self.assertIn("platt_calibrated", data)
-        self.assertIn("calibrated_brier_score", data["platt_calibrated"])
-        self.assertLess(data["platt_calibrated"]["calibrated_brier_score"], data["raw_model"]["brier_score"])
 
     def test_trajectory_projection_calculation(self):
         res = project_longitudinal_trajectory(
@@ -50,13 +24,33 @@ class MlBenchmarkAndTrajectoryTests(unittest.TestCase):
         self.assertGreaterEqual(res["estimated_graduation_cgpa"], 3.2)
         self.assertEqual(res["momentum_status"], "accelerating")
 
-    def test_api_benchmark_endpoint(self):
-        res = self.client.get("/api/v1/models/benchmark-comparison")
-        self.assertEqual(res.status_code, 200)
-        json_data = res.json()
-        self.assertIn("algorithms", json_data)
-        self.assertIn("uci_benchmark", json_data)
-        self.assertIn("calibration", json_data)
+    def test_diagnostics_come_from_computed_report(self):
+        with TestClient(api.app) as client:
+            res = client.get("/api/v1/models/diagnostics")
+            self.assertEqual(res.status_code, 200)
+            report = res.json()
+            self.assertIn(report["data"]["source"], {"real", "synthetic"})
+            reg = report["regression"]
+            self.assertTrue(any(m["selected"] for m in reg["models"]))
+            self.assertLessEqual(reg["conformal"]["empirical_test_coverage"], 1.0)
+            # coverage of a 95 % conformal interval should be close to nominal
+            self.assertGreater(reg["conformal"]["empirical_test_coverage"], 0.88)
+            self.assertIn("recall_ci95_wilson", report["risk"]["test_metrics"])
+            self.assertIn("Gender", report["fairness"])
+
+    def test_external_benchmark_shows_nothing_until_run(self):
+        with TestClient(api.app) as client:
+            body = client.get("/api/v1/models/external-benchmark").json()
+            self.assertIn(body["status"], {"not_run", "evaluated"})
+            if body["status"] == "not_run":
+                self.assertNotIn("results", body)
+
+    def test_model_card_flags_synthetic_data(self):
+        with TestClient(api.app) as client:
+            card = client.get("/api/v1/models/card").json()
+            if card["data"]["source"] == "synthetic":
+                self.assertIn("SYNTHETIC", card["data"]["warning"])
+            self.assertTrue(card["out_of_scope"])
 
     def test_api_trajectory_endpoint(self):
         payload = {

@@ -20,9 +20,10 @@ EduPredict AI is an end-to-end, production-grade Data Science Capstone Project b
 
 1. **Student Data Layer:** Collects pre-examination behavioral and academic indicators (Attendance %, Daily study hours, Sleep, Social activity, Prior CGPA).
 2. **Leakage-Free Preprocessing:** Standardized with Scikit-Learn `Pipeline` and `ColumnTransformer` fitted strictly on training folds within cross-validation.
-3. **Machine Learning Engines:**
-   - **Continuous CGPA Regression:** Gradient Boosting Regressor (Test MAE: 0.0965, RMSE: 0.1153, $R^2$: 0.9536).
-   - **Academic Risk Classifier:** Class-Weighted Random Forest (Test Recall: 87.5%, ROC-AUC: 0.995).
+3. **Machine Learning Engines (v2.0, fully reproducible):**
+   - **CGPA regression:** model chosen by 5-fold CV among Linear, Ridge, Random Forest, Gradient Boosting and HistGradientBoosting; reported against mean and "Final = Previous CGPA" baselines, with **split-conformal 95% prediction intervals**.
+   - **Academic-risk classifier:** CV-selected on PR-AUC, **Platt-calibrated**, with a recall-targeted decision threshold and Wilson confidence intervals (the at-risk class is rare).
+   - **Honest evaluation:** 60/20/20 train / calibration / test split. Every figure in the UI is read from `models/evaluation_report.json`; nothing is hand-typed. See `docs/UPGRADE_REPORT.md`.
 4. **Advisory & Study Planner:** Interpretable heuristics engine generating actionable study suggestions and Pomodoro-paced weekly timetables.
 5. **Relational Database (3NF):** PostgreSQL / SQLite dual-support architecture storing students, academic records, prediction audits, and recommendations.
 6. **Cohort Analytics & Power BI:** Documented SQL analytics suite and Power BI Star Schema views/CSVs for academic leadership.
@@ -37,7 +38,18 @@ EduPredict AI is an end-to-end, production-grade Data Science Capstone Project b
 | Student | `aarav.sharma@iilm.edu` | `student123` | Assessment, Counselor, Goals |
 | Faculty Advisor | `dr.mehta@iilm.edu` | `advisor123` | All tabs + Batch Screening |
 
-> **Note:** Registration requires a valid `@iilm.edu` email. The domain is enforced server-side.
+> **Note:** Registration requires a valid `@iilm.edu` email (enforced server-side). Advisor accounts cannot be self-registered: they come from `EDUPREDICT_ADVISOR_EMAILS`. The demo accounts above are for demonstration only; set `EDUPREDICT_DEMO_USERS=0` on any real deployment.
+
+## 🛡️ Security model (v2.0)
+
+- Signing secret comes from `EDUPREDICT_AUTH_SECRET` (no hard-coded default); tokens last 8 hours.
+- Roles are decided server-side. Batch screening, alert e-mail and audit history are **advisor-only**; alert recipients must be `@iilm.edu`.
+- Google sign-in verifies the ID token with Google (`EDUPREDICT_FIREBASE_API_KEY`) and uses the *verified* e-mail; without the key the endpoint is disabled instead of trusting the client.
+- PBKDF2-SHA256 at 600k iterations (legacy hashes upgrade on login), login throttling, same-origin CORS by default, security headers, HTML-escaped e-mail templates.
+
+## 🧪 Data provenance
+
+Deployed demo models train on **synthetic** data (`src/synthetic_data.py`) and the UI says so. To train on an authorised dataset place it at `data/raw/Student_data.csv` and run `python -m src.build_models`. Optional real public benchmark: `python -m src.external_benchmark` (UCI Student Performance).
 
 ---
 

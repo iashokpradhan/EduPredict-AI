@@ -9,7 +9,9 @@ Provides:
 
 from __future__ import annotations
 
+import math
 from typing import Any
+
 import numpy as np
 import pandas as pd
 
@@ -38,59 +40,103 @@ FEATURE_FRIENDLY_NAMES = {
 }
 
 
-def compute_feature_attribution(pipeline: Any, student_features: dict[str, Any]) -> dict[str, Any]:
-    """Compute local marginal feature attribution relative to the cohort mean baseline."""
-    student_df = pd.DataFrame([student_features])
-    predicted_cgpa = float(pipeline.predict(student_df)[0])
+def _background_frame(background: list[dict[str, Any]] | pd.DataFrame | None) -> pd.DataFrame:
+    if background is None or len(background) == 0:
+        return pd.DataFrame([COHORT_BASELINE])
+    return background.copy() if isinstance(background, pd.DataFrame) else pd.DataFrame(background)
 
-    baseline_df = pd.DataFrame([COHORT_BASELINE])
-    baseline_cgpa = float(pipeline.predict(baseline_df)[0])
 
-    net_delta = round(predicted_cgpa - baseline_cgpa, 3)
+def _background_summary(background: pd.DataFrame, feature: str) -> Any:
+    column = background[feature]
+    if pd.api.types.is_numeric_dtype(column):
+        return round(float(column.mean()), 2)
+    return str(column.mode().iloc[0])
+
+
+def exact_shapley_values(
+    pipeline: Any,
+    student_features: dict[str, Any],
+    background: pd.DataFrame,
+    features: list[str],
+) -> tuple[dict[str, float], float, float]:
+    """Exact interventional Shapley values (all 2^n coalitions, no sampling).
+
+    value(S) = mean over background rows b of  f(x_S, b_not_S).
+    Guarantees additivity: sum(phi) == f(x) - E_b[f(b)] up to float error.
+    Returns (phi per feature, base_value, prediction).
+    """
+    n = len(features)
+    n_bg = len(background)
+    masks = range(1 << n)
+    frames = []
+    for mask in masks:
+        block = background.copy()
+        for bit, feat in enumerate(features):
+            if mask >> bit & 1:
+                block[feat] = student_features[feat]
+        frames.append(block)
+    preds = np.asarray(pipeline.predict(pd.concat(frames, ignore_index=True)), dtype=float)
+    values = preds.reshape(len(frames), n_bg).mean(axis=1)
+
+    fact = [math.factorial(k) for k in range(n + 1)]
+    phi = {feat: 0.0 for feat in features}
+    for bit, feat in enumerate(features):
+        for mask in masks:
+            if mask >> bit & 1:
+                continue
+            size = bin(mask).count("1")
+            weight = fact[size] * fact[n - size - 1] / fact[n]
+            phi[feat] += weight * (values[mask | (1 << bit)] - values[mask])
+    return phi, float(values[0]), float(values[(1 << n) - 1])
+
+
+def compute_feature_attribution(
+    pipeline: Any,
+    student_features: dict[str, Any],
+    background: list[dict[str, Any]] | pd.DataFrame | None = None,
+    model_features: list[str] | None = None,
+) -> dict[str, Any]:
+    """Local explanation via exact Shapley values against a training-sample background.
+
+    ``background`` should be the training sample stored with the model artifact;
+    when absent, a single cohort-mean reference row is used.
+    """
+    bg = _background_frame(background)
+    features = [f for f in (model_features or list(COHORT_BASELINE)) if f in bg.columns and f in student_features]
+    phi, base_value, prediction = exact_shapley_values(pipeline, student_features, bg, features)
+    additivity_error = abs(sum(phi.values()) - (prediction - base_value))
 
     attributions: list[dict[str, Any]] = []
-    # Primary predictive features
-    primary_features = [
-        "Previous_CGPA",
-        "Attendance_Pct",
-        "Study_Hours_Per_Day",
-        "Sleep_Hours",
-        "Social_Hours_Week",
-    ]
-
-    for feat in primary_features:
-        # Evaluate marginal difference by substituting cohort mean
-        perturbed = student_features.copy()
-        perturbed[feat] = COHORT_BASELINE[feat]
-        perturbed_pred = float(pipeline.predict(pd.DataFrame([perturbed]))[0])
-        # Delta = predicted - value without this feature's deviation
-        delta = round(predicted_cgpa - perturbed_pred, 3)
-
+    for feat in features:
+        delta = round(phi[feat], 3)
         attributions.append({
             "feature": feat,
             "friendly_name": FEATURE_FRIENDLY_NAMES.get(feat, feat),
             "student_value": student_features.get(feat),
-            "cohort_mean": COHORT_BASELINE.get(feat),
+            "cohort_mean": _background_summary(bg, feat),
             "point_contribution": delta,
             "direction": "positive" if delta >= 0 else "penalty",
             "narrative": (
-                f"+{delta:.2f} points boost above cohort baseline"
-                if delta >= 0
-                else f"{delta:.2f} points drag below cohort baseline"
+                f"+{delta:.2f} points above the cohort baseline"
+                if delta >= 0 else f"{delta:.2f} points below the cohort baseline"
             ),
         })
-
-    # Sort by absolute impact magnitude
     attributions.sort(key=lambda item: abs(item["point_contribution"]), reverse=True)
 
     return {
-        "predicted_cgpa": round(predicted_cgpa, 2),
-        "cohort_baseline_cgpa": round(baseline_cgpa, 2),
-        "net_points_from_cohort_mean": net_delta,
+        "predicted_cgpa": round(prediction, 2),
+        "cohort_baseline_cgpa": round(base_value, 2),
+        "net_points_from_cohort_mean": round(prediction - base_value, 3),
         "feature_attributions": attributions,
         "top_positive_driver": next((a for a in attributions if a["point_contribution"] > 0), None),
         "top_penalty_driver": next((a for a in attributions if a["point_contribution"] < 0), None),
-        "methodology": "Local Marginal Feature Attribution (evaluated against 5,000 student empirical baseline)",
+        "additivity_error": round(additivity_error, 10),
+        "background_rows": int(len(bg)),
+        "methodology": (
+            f"Exact interventional Shapley values over {len(features)} features "
+            f"({1 << len(features)} coalitions) against {len(bg)} training rows; "
+            "contributions sum exactly to prediction minus baseline."
+        ),
     }
 
 

@@ -3,14 +3,18 @@
 import unittest
 from fastapi.testclient import TestClient
 
-from src import api
+from src import api, db
+from tests.support import advisor_headers, student_headers
 from src.email_alerts import generate_advisory_email_html, dispatch_advisory_email
 
 
 class EmailAlertsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        db.initialize_core_database()
         cls.client = TestClient(api.app)
+        cls.advisor = advisor_headers(cls.client)
+        cls.student = student_headers(cls.client)
 
     def test_generate_html_template_contains_iilm_and_metrics(self):
         html_output = generate_advisory_email_html(
@@ -57,7 +61,7 @@ class EmailAlertsTests(unittest.TestCase):
             "attendance_pct": 65.0,
             "advisor_name": "Dr. Priya Mehta",
         }
-        res = self.client.post("/api/v1/alerts/send-warning", json=payload)
+        res = self.client.post("/api/v1/alerts/send-warning", json=payload, headers=self.advisor)
         self.assertEqual(res.status_code, 200)
         data = res.json()
         self.assertIn("delivered", data["status"])
@@ -71,7 +75,7 @@ class EmailAlertsTests(unittest.TestCase):
             "major": "Business",
             "attendance_pct": 52.0,
         }
-        res = self.client.post("/api/v1/alerts/preview", json=payload)
+        res = self.client.post("/api/v1/alerts/preview", json=payload, headers=self.advisor)
         self.assertEqual(res.status_code, 200)
         data = res.json()
         self.assertIn("html", data)

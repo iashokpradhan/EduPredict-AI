@@ -42,6 +42,7 @@ RUN if [ -f "data/raw/Student_data.csv" ]; then \
 # ── Final runtime image ───────────────────────────────────────────────────────
 FROM base AS runtime
 WORKDIR /app
+ENV EDUPREDICT_DEMO_USERS=1
 
 # Copy installed packages from deps layer
 COPY --from=deps /usr/local/lib/python3.12 /usr/local/lib/python3.12

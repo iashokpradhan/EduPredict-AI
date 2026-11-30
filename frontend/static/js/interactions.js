@@ -217,7 +217,7 @@
         colors: ['#a78bfa', '#ff5cae', '#5eead4', '#ffb38a']
       });
     }
-    window.showToast('High performance trajectory forecast!', 'success', '🎉');
+    window.showToast('High performance trajectory forecast!', 'success', '');
   };
 
   window.triggerSupportiveWarning = function () {
@@ -236,9 +236,9 @@
     if (!greetingEl) return;
     const hour = new Date().getHours();
     let text = 'Welcome back!';
-    if (hour >= 5 && hour < 12) text = 'Good morning ☀️';
-    else if (hour >= 12 && hour < 17) text = 'Good afternoon 🌤️';
-    else if (hour >= 17 && hour < 22) text = 'Good evening 🌙';
+    if (hour >= 5 && hour < 12) text = 'Good morning';
+    else if (hour >= 12 && hour < 17) text = 'Good afternoon';
+    else if (hour >= 17 && hour < 22) text = 'Good evening';
     else text = 'Late night study session? ⚡';
     greetingEl.textContent = text;
   }
@@ -312,17 +312,16 @@
   function setupToggles() {
     // Theme Toggle
     const themeBtn = document.getElementById('theme-toggle');
-    const savedTheme = localStorage.getItem('edupredict_theme') ||
-      (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    const savedTheme = localStorage.getItem('edupredict_theme') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
     if (themeBtn) {
-      themeBtn.textContent = savedTheme === 'light' ? '🌙 Dark' : '☀️ Light';
+      themeBtn.textContent = savedTheme === 'light' ? 'Navy mode' : 'Cream mode';
       themeBtn.addEventListener('click', () => {
         const cur = document.documentElement.getAttribute('data-theme') || 'dark';
         const next = cur === 'dark' ? 'light' : 'dark';
         document.documentElement.setAttribute('data-theme', next);
         localStorage.setItem('edupredict_theme', next);
-        themeBtn.textContent = next === 'light' ? '🌙 Dark' : '☀️ Light';
+        themeBtn.textContent = next === 'light' ? 'Navy mode' : 'Cream mode';
         triggerHaptic(16);
       });
     }
@@ -358,11 +357,7 @@
 
   // --- Initialize All on DOMContentLoaded ---
   document.addEventListener('DOMContentLoaded', () => {
-    setupCustomCursor();
-    setupRipples();
-    setupCardTilt();
     setDynamicGreeting();
-    setupPartyEasterEgg();
     setupMobileTabSwipe();
     setupToggles();
   });

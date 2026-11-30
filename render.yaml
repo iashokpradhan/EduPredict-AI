@@ -12,3 +12,9 @@ services:
         value: 10000
       - key: PYTHONUNBUFFERED
         value: "1"
+      - key: EDUPREDICT_AUTH_SECRET
+        generateValue: true          # stable random signing key, never committed
+      - key: EDUPREDICT_DEMO_USERS
+        value: "1"                   # set to "0" to disable the public demo accounts
+      # EDUPREDICT_ADVISOR_EMAILS    comma-separated emails granted the advisor role
+      # EDUPREDICT_FIREBASE_API_KEY  enables server-verified Google sign-in

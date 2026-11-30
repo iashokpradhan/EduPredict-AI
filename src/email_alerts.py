@@ -40,6 +40,7 @@ def generate_advisory_email_html(
     sanitized_name = html.escape(student_name)
     sanitized_major = html.escape(major)
     sanitized_advisor = html.escape(advisor_name)
+    sanitized_email = html.escape(student_email)
 
     weeks_html = ""
     if recovery_plan:
@@ -114,7 +115,7 @@ def generate_advisory_email_html(
     <!-- Footer -->
     <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 24px; text-align: center; font-size: 11px; color: #94a3b8;">
       <p style="margin: 0;">This email is an automated academic decision-support communication sent by IILM University EduPredict AI.</p>
-      <p style="margin: 4px 0 0 0;">Confidential · Intended solely for {student_email}</p>
+      <p style="margin: 4px 0 0 0;">Confidential · Intended solely for {sanitized_email}</p>
     </div>
   </div>
 </body>
